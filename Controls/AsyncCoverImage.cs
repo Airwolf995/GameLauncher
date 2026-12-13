@@ -3,6 +3,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using GameLauncher.Models;
 using GameLauncher.Services;
 
@@ -17,6 +19,8 @@ namespace GameLauncher.Controls
             new PropertyMetadata(string.Empty, OnImagePathChanged));
 
         private CancellationTokenSource? _loadCts;
+
+        public bool FitToTile { get; set; }
 
         public AsyncCoverImage()
         {
@@ -74,6 +78,10 @@ namespace GameLauncher.Controls
                     ReferenceEquals(_loadCts, loadCts) &&
                     string.Equals(ImagePath, imagePath, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (FitToTile)
+                    {
+                        ApplyTileLayout(result.Bitmap);
+                    }
                     SetCurrentValue(SourceProperty, result.Bitmap);
                 }
             }
@@ -93,6 +101,15 @@ namespace GameLauncher.Controls
 
                 loadCts.Dispose();
             }
+        }
+
+        private void ApplyTileLayout(BitmapSource bitmap)
+        {
+            double aspectRatio = (double)bitmap.PixelWidth / bitmap.PixelHeight;
+            bool isBanner = aspectRatio is >= 1.85 and <= 2.4;
+            SetCurrentValue(StretchProperty, isBanner ? Stretch.UniformToFill : Stretch.Uniform);
+            SetCurrentValue(MarginProperty, new Thickness(isBanner ? 0 : 4));
+            SetCurrentValue(MaxHeightProperty, aspectRatio is >= 0.9 and <= 1.1 ? 40.0 : double.PositiveInfinity);
         }
 
         internal static async Task<GameImageLoadResult> LoadWithSingleRetryAsync(

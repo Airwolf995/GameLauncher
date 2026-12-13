@@ -19,5 +19,9 @@ namespace GameLauncher.Services
         public static string GetExtractedIconsDirectory() =>
             Path.Combine(GetArtworkRoot(), "ExtractedIcons");
 
+        internal static string GetRemoteArtworkCacheDirectory() =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "GameLauncher", "ArtworkCache");
+
     }
 }

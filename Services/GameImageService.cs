@@ -95,7 +95,7 @@ namespace GameLauncher.Services
         }
 
         private static bool IsSameFile(string first, string second) =>
-            !string.IsNullOrEmpty(first) &&
+            Path.IsPathFullyQualified(first) &&
             string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
 
         public void CleanupImageIfUnused(string gameId, string imagePath)

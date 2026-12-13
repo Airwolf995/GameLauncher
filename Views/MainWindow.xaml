@@ -146,6 +146,32 @@
         <system:Double x:Key="GameImageHeight">52</system:Double>
         <system:Double x:Key="GameTitleFontSize">16</system:Double>
         <system:Double x:Key="GamePlatformFontSize">12</system:Double>
+
+        <DataTemplate x:Key="LibraryArtworkTemplate">
+            <Border CornerRadius="5" ClipToBounds="True" Background="#1A1A1C"
+                    UseLayoutRounding="True" SnapsToDevicePixels="True">
+                <Grid>
+                    <Path Data="M 5,4 H 15 Q 18,4 19,8 L 20,12 Q 20,15 17,14 L 14,12 H 6 L 3,14 Q 0,15 0,12 L 1,8 Q 2,4 5,4 M 4,8 H 8 M 6,6 V 10 M 13,8 H 14 M 16,9 H 17"
+                          Width="20" Height="12" Stretch="Uniform" Stroke="#77777C"
+                          StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Source, ElementName=LibraryArtwork}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                    <controls:AsyncCoverImage x:Name="LibraryArtwork" ImagePath="{Binding ImageUrl}"
+                                              FitToTile="True" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
         
         <!-- Hover Animation Brush -->
         <SolidColorBrush x:Key="HoverBackgroundBrush" Color="#0FFFFFFF"/>
@@ -287,20 +313,9 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Width="{DynamicResource GameImageWidth}"
-                            Height="{DynamicResource GameImageHeight}"
-                            CornerRadius="5"
-                            ClipToBounds="True"
-                            Background="#1A1A1C"
-                            UseLayoutRounding="True"
-                            SnapsToDevicePixels="True">
-                        <controls:AsyncCoverImage ImagePath="{Binding ImageUrl}"
-                                                  Stretch="UniformToFill"
-                                                  Opacity="1"
-                                                  HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
-                                                  RenderOptions.BitmapScalingMode="LowQuality"/>
-                    </Border>
+                    <ContentPresenter Width="{DynamicResource GameImageWidth}"
+                                      Height="{DynamicResource GameImageHeight}"
+                                      Content="{Binding}" ContentTemplate="{StaticResource LibraryArtworkTemplate}"/>
 
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}"
@@ -328,6 +343,7 @@
                     <ContextMenu>
                         <MenuItem Header="{loc:Loc Key=Main.Context.Play}" Click="Play_Click"/>
                         <MenuItem Header="{loc:Loc Key=Main.Context.ChangeImage}" Click="ChangeImage_Click"/>
+                        <MenuItem Header="{loc:Loc Key=Main.Context.SearchCover}" Click="SearchCover_Click"/>
                         <MenuItem Header="{loc:Loc Key=Main.Context.ToggleFavorite}" Click="Favorite_Click"/>
                         <MenuItem Click="Hide_Click">
                             <MenuItem.Style>

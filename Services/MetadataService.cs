@@ -261,8 +261,15 @@ namespace GameLauncher.Services
                     return [];
                 }
 
-                string? gridJson = await GetSteamGridDbJsonAsync(
-                    $"https://www.steamgriddb.com/api/v2/grids/game/{gameId}?dimensions=600x900,342x482", ct);
+                string gridUrl = $"https://www.steamgriddb.com/api/v2/grids/game/{gameId}";
+                string? gridJson = await GetSteamGridDbJsonAsync($"{gridUrl}?dimensions=460x215,920x430", ct);
+                List<CoverCandidate> banners = gridJson == null ? [] : ParseSteamGridDbGrids(gridJson);
+                if (banners.Count > 0)
+                {
+                    return banners;
+                }
+
+                gridJson = await GetSteamGridDbJsonAsync($"{gridUrl}?dimensions=600x900,342x482", ct);
                 return gridJson == null ? [] : ParseSteamGridDbGrids(gridJson);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -284,6 +291,102 @@ namespace GameLauncher.Services
             using var response = await _httpClient.SendAsync(request, ct);
             return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync(ct) : null;
         }
+
+        internal async Task<string?> FindAutomaticBannerAsync(string gameName, CancellationToken ct)
+        {
+            if (!string.IsNullOrWhiteSpace(_apiKey))
+            {
+                try
+                {
+                    string? search = await GetSteamGridDbJsonAsync(
+                        $"https://www.steamgriddb.com/api/v2/search/autocomplete/{Uri.EscapeDataString(gameName)}", ct);
+                    if (search != null && FindUniqueExactAppId(search, "data", gameName) is int gridId)
+                    {
+                        string? grids = await GetSteamGridDbJsonAsync(
+                            $"https://www.steamgriddb.com/api/v2/grids/game/{gridId}?dimensions=460x215,920x430&nsfw=false&humor=false", ct);
+                        if (grids != null)
+                        {
+                            foreach (var candidate in ParseSteamGridDbGrids(grids))
+                            {
+                                if (await IsUsableBannerAsync(candidate.ImageUrl, ct))
+                                {
+                                    return candidate.ImageUrl;
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is HttpRequestException or JsonException ||
+                                          ex is OperationCanceledException && !ct.IsCancellationRequested)
+                {
+                    Logger.Error($"SteamGridDB konnte kein automatisches Banner für {gameName} liefern", ex);
+                }
+            }
+
+            string steamSearch = await _httpClient.GetStringAsync(BuildSteamStoreSearchUrl(gameName), ct);
+            if (FindUniqueExactAppId(steamSearch, "items", gameName) is int appId)
+            {
+                string url = BuildSteamHeaderImageUrl(appId);
+                if (await IsUsableBannerAsync(url, ct))
+                {
+                    return url;
+                }
+            }
+
+            return null;
+        }
+
+        private static async Task<bool> IsUsableBannerAsync(string url, CancellationToken ct)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            {
+                return false;
+            }
+
+            var result = await GameImageBitmapCache.LoadAsync(url, ct);
+            if (result.Status == GameImageLoadStatus.TemporaryFailure)
+            {
+                throw new HttpRequestException("Das Banner konnte vorübergehend nicht geladen werden.");
+            }
+            return result.Bitmap is { } bitmap &&
+                   (double)bitmap.PixelWidth / bitmap.PixelHeight is >= 1.85 and <= 2.4;
+        }
+
+        internal static int? FindUniqueExactAppId(string json, string resultsProperty, string gameName)
+        {
+            using var document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty(resultsProperty, out var results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            string expected = NormalizeArtworkTitle(gameName);
+            int? match = null;
+            foreach (var result in results.EnumerateArray())
+            {
+                if (result.ValueKind != JsonValueKind.Object ||
+                    !result.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String ||
+                    !string.Equals(expected, NormalizeArtworkTitle(name.GetString()!), StringComparison.OrdinalIgnoreCase) ||
+                    !result.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.Number ||
+                    !id.TryGetInt32(out int appId) || appId <= 0)
+                {
+                    continue;
+                }
+
+                if (match.HasValue && match != appId)
+                {
+                    return null;
+                }
+                match = appId;
+            }
+            return match;
+        }
+
+        private static string NormalizeArtworkTitle(string title) =>
+            string.Join(' ', title.Replace("™", "").Replace("®", "").Replace(':', ' ')
+                .Replace(" - ", " ").Replace(" – ", " ").Replace(" — ", " ")
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         private async Task<List<CoverCandidate>> GetSteamStoreCoversAsync(string gameName, CancellationToken ct)
         {
@@ -424,14 +527,15 @@ namespace GameLauncher.Services
                 string urlHash = GetDeterministicHash(url);
                 string filePath = Path.Combine(cacheDir, $"{safeName}_cover_{urlHash}.png");
 
-                if (File.Exists(filePath))
+                if (File.Exists(filePath) && (await GameImageBitmapCache.LoadAsync(filePath, ct)).Bitmap != null)
                 {
                     Logger.Log($"Cover for {gameName} is already cached locally.");
                     return filePath;
                 }
 
-                var bytes = await _httpClient.GetByteArrayAsync(url, ct);
-                await File.WriteAllBytesAsync(filePath, bytes, ct);
+                var (bytes, _) = await GameImageBitmapCache.LoadRemoteArtworkAsync(new Uri(url), ct);
+                await Task.Run(() => RemoteArtworkCache.WriteAtomically(filePath, bytes), ct);
+                GameImageBitmapCache.Invalidate(filePath);
                 return filePath;
             }
             catch (Exception ex)

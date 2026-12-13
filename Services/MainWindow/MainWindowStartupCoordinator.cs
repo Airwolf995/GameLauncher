@@ -41,7 +41,7 @@ namespace GameLauncher.Services.MainWindow
                 window.ApplyUiSettings(settings, registerHotkey: false, writeLog: true);
                 window.UpdateCardRowsLayout();
 
-                await _viewModel.LoadGamesAsync(loadSteamMetadataInBackground: false);
+                await _viewModel.LoadGamesAsync(loadMetadataInBackground: false);
 
                 window.InitializeRuntimeServices();
                 window.ApplyUiSettings(settings, registerHotkey: true, writeLog: false);
@@ -97,14 +97,14 @@ namespace GameLauncher.Services.MainWindow
             try
             {
                 await Task.Delay(MetadataDelay);
-                await _viewModel.RefreshSteamMetadataAsync();
+                await Task.WhenAll(_viewModel.RefreshSteamMetadataAsync(), _viewModel.RefreshAutomaticArtworkAsync());
             }
             catch (OperationCanceledException)
             {
             }
             catch (Exception ex)
             {
-                Logger.Error("Deferred Steam metadata refresh failed", ex);
+                Logger.Error("Metadaten konnten nach dem Start nicht aktualisiert werden", ex);
             }
         }
     }

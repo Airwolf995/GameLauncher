@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using GameLauncher.Controls;
 using GameLauncher.Core;
 using GameLauncher.Models;
 
@@ -169,14 +168,11 @@ namespace GameLauncher.Services.MainWindow
 
         private static void AddImageColumn(FrameworkElementFactory gridFactory, ResourceDictionary resources)
         {
-            var imageFactory = new FrameworkElementFactory(typeof(AsyncCoverImage));
-            imageFactory.SetBinding(AsyncCoverImage.ImagePathProperty, new Binding("ImageUrl"));
-            // List mode image size (85x40 fits the Steam ratio 2.14 almost perfectly)
-            imageFactory.SetValue(Image.WidthProperty, 85.0);
-            imageFactory.SetValue(Image.HeightProperty, 40.0);
-            imageFactory.SetValue(Image.StretchProperty, Stretch.UniformToFill);
-            imageFactory.SetValue(UIElement.OpacityProperty, 1.0);
-            imageFactory.SetValue(RenderOptions.BitmapScalingModeProperty, BitmapScalingMode.LowQuality);
+            var imageFactory = new FrameworkElementFactory(typeof(ContentPresenter));
+            imageFactory.SetBinding(ContentPresenter.ContentProperty, new Binding());
+            imageFactory.SetValue(ContentPresenter.ContentTemplateProperty, resources["LibraryArtworkTemplate"]);
+            imageFactory.SetValue(FrameworkElement.WidthProperty, Constants.UI.ImageWidthSmall);
+            imageFactory.SetValue(FrameworkElement.HeightProperty, Constants.UI.ImageHeightSmall);
             imageFactory.SetValue(Grid.ColumnProperty, 0);
             gridFactory.AppendChild(imageFactory);
         }

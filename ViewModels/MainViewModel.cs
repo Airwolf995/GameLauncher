@@ -33,6 +33,7 @@ namespace GameLauncher.ViewModels
         private readonly Func<List<Game>, string, string, GameSortMode, int, LibraryViewSnapshot> _buildSnapshot;
         private bool _disposed;
         private CancellationTokenSource? _metadataRefreshCts;
+        private CancellationTokenSource? _artworkRefreshCts;
         private CancellationTokenSource? _gamesViewRefreshCts;
         private readonly CancellationTokenSource _cts = new();
         private ObservableCollection<LocalizedOption> _filterOptions = [];
@@ -160,10 +161,11 @@ namespace GameLauncher.ViewModels
             set => SetProperty(ref _statusText, value);
         }
 
-        public async Task<bool> LoadGamesAsync(bool loadSteamMetadataInBackground = true)
+        public async Task<bool> LoadGamesAsync(bool loadMetadataInBackground = true)
         {
             if (_disposed) return false;
             var token = _cts.Token;
+            _artworkRefreshCts?.Cancel();
             StatusText = _localization.Get("Main.StatusLoadingGames");
             try
             {
@@ -181,7 +183,7 @@ namespace GameLauncher.ViewModels
                     PopulateFilterOptions();
                 }).RunOnUI();
 
-                if (loadSteamMetadataInBackground)
+                if (loadMetadataInBackground)
                 {
                     // Derselbe Weg wie beim Sprachwechsel: Ein weiterer Wechsel bricht
                     // den Abruf ab, sodass keine Texte unter der falschen Sprache landen.
@@ -189,6 +191,10 @@ namespace GameLauncher.ViewModels
                 }
 
                 await RefreshGamesViewAsync();
+                if (loadMetadataInBackground && !token.IsCancellationRequested)
+                {
+                    _ = RefreshAutomaticArtworkAsync();
+                }
                 return !token.IsCancellationRequested;
             }
             catch (OperationCanceledException)
@@ -205,6 +211,32 @@ namespace GameLauncher.ViewModels
         public Task RebuildLibraryViewAsync() => RefreshGamesViewAsync();
 
         public Task RefreshSteamMetadataAsync() => RefreshSteamMetadataForCurrentLanguageAsync();
+
+        internal async Task RefreshAutomaticArtworkAsync()
+        {
+            if (_disposed) return;
+            _artworkRefreshCts?.Cancel();
+            using var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+            _artworkRefreshCts = refreshCts;
+            try
+            {
+                await AutomaticArtworkService.RefreshAsync(_games.ToArray(), _gameManager.ConfigService, refreshCts.Token);
+            }
+            catch (OperationCanceledException) when (refreshCts.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Automatische Coversuche fehlgeschlagen", ex);
+            }
+            finally
+            {
+                if (ReferenceEquals(_artworkRefreshCts, refreshCts))
+                {
+                    _artworkRefreshCts = null;
+                }
+            }
+        }
 
         public bool UpdateCardColumns(int columns)
         {
@@ -231,6 +263,7 @@ namespace GameLauncher.ViewModels
             _filterDebounce.Stop();
             _filterDebounce.Tick -= OnFilterDebounce;
             _metadataRefreshCts?.Cancel();
+            _artworkRefreshCts?.Cancel();
             _gamesViewRefreshCts?.Cancel();
             _cts.Cancel();
             _cts.Dispose();
