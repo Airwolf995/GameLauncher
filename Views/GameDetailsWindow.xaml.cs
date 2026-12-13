@@ -160,11 +160,6 @@ namespace GameLauncher
             }
         }
 
-        private void Close_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
-        }
-
         private void SetPlatformColor(string platform)
         {
             if (string.IsNullOrEmpty(platform)) return;
