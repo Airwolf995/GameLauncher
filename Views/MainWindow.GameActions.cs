@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using GameLauncher.Models;
+using GameLauncher.Services;
 using GameLauncher.Services.GameManagement;
 
 namespace GameLauncher
@@ -34,6 +35,7 @@ namespace GameLauncher
                 
                 // Refresh instantly so the new item (Opacity 0) becomes visible immediately
                 RefreshList(instant: true);
+                _ = _viewModel.RefreshAutomaticArtworkAsync();
             }
         }
 
@@ -69,6 +71,7 @@ namespace GameLauncher
             Logger.Log($"{dialog.SelectedCandidates.Count} Spiel(e) über Verknüpfungen importiert.");
 
             RefreshList(instant: true);
+            _ = _viewModel.RefreshAutomaticArtworkAsync();
         }
 
         private void GameCard_Click(object sender, RoutedEventArgs e)
@@ -238,6 +241,33 @@ namespace GameLauncher
                     ShowStatus(_localization.Get("Main.StatusImageUpdated"));
                 }
             }
+        }
+
+        private async void SearchCover_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem { DataContext: Game game })
+            {
+                return;
+            }
+
+            var metadata = new MetadataService(_gameManager.Config.UISettings.SteamGridDbApiKey);
+            var picker = new CoverPickerWindow(metadata, game.Name) { Owner = this };
+            if (picker.ShowDialog() != true || picker.SelectedCover is not { } cover)
+            {
+                return;
+            }
+
+            string? path = await metadata.DownloadImageAsync(cover.ImageUrl, game.Name);
+            if (path == null)
+            {
+                ShowStatus(_localization.Get("Main.StatusCoverDownloadFailed"));
+                return;
+            }
+
+            _gameManager.SetDownloadedGameImage(game, path);
+            await _viewModel.RebuildLibraryViewAsync();
+            RefreshList(instant: true);
+            ShowStatus(_localization.Get("Main.StatusImageUpdated"));
         }
 
         private async void Favorite_Click(object sender, RoutedEventArgs e)

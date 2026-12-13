@@ -243,7 +243,7 @@ namespace GameLauncher.Tests
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.UriSource = new Uri(imagePath);
-            bitmap.DecodePixelWidth = 256;
+            bitmap.DecodePixelWidth = 320;
             bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
             bitmap.EndInit();
             bitmap.Freeze();

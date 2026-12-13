@@ -28,7 +28,8 @@ namespace GameLauncher.Services
 
     internal static class GameImageBitmapCache
     {
-        private const int DecodePixelWidth = 256;
+        // Deckt auch die große Kachel bei 200 % Windows-Skalierung ab.
+        private const int DecodePixelWidth = 320;
         private const int MaxParallelImageLoads = 2;
         private const int MaxStrongCacheEntries = 1024;
         private const long MaxStrongCacheBytes = 128L * 1024 * 1024;
@@ -46,6 +47,8 @@ namespace GameLauncher.Services
         {
             Timeout = TimeSpan.FromSeconds(8)
         };
+        private static readonly RemoteArtworkCache RemoteCache =
+            new(AppPaths.GetRemoteArtworkCacheDirectory(), 256L * 1024 * 1024);
         private static readonly SemaphoreSlim ImageLoadLimiter = new(MaxParallelImageLoads);
         private static readonly ConcurrentDictionary<string, FailedImageState> FailedImages =
             new(StringComparer.OrdinalIgnoreCase);
@@ -129,7 +132,7 @@ namespace GameLauncher.Services
                             FailedImages.TryRemove(path, out _);
                             return CreateSuccessResult(bitmap);
                         }
-                        catch (OperationCanceledException)
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                         {
                             throw;
                         }
@@ -198,24 +201,24 @@ namespace GameLauncher.Services
 
         private static async Task<BitmapImage> LoadRemoteBitmapAsync(Uri uri, CancellationToken cancellationToken)
         {
-            byte[] bytes = await HttpClient.GetByteArrayAsync(uri, cancellationToken);
+            var (_, bitmap) = await LoadRemoteArtworkAsync(uri, cancellationToken);
+            return bitmap;
+        }
 
-            // Auch hier gilt: nach dem Download darf nicht im UI-Thread dekodiert werden.
-            return await Task.Run(
-                () =>
-                {
-                    using var stream = new MemoryStream(bytes);
+        internal static Task<(byte[] Bytes, BitmapImage Image)> LoadRemoteArtworkAsync(Uri uri, CancellationToken ct) =>
+            RemoteCache.LoadAsync(uri, HttpClient.GetByteArrayAsync, DecodeRemoteArtwork, ct);
 
-                    var bitmap = new BitmapImage();
-                    bitmap.BeginInit();
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.StreamSource = stream;
-                    bitmap.DecodePixelWidth = DecodePixelWidth;
-                    bitmap.EndInit();
-                    bitmap.Freeze();
-                    return bitmap;
-                },
-                cancellationToken);
+        private static BitmapImage DecodeRemoteArtwork(byte[] bytes)
+        {
+            using var stream = new MemoryStream(bytes);
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = stream;
+            bitmap.DecodePixelWidth = DecodePixelWidth;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
         }
 
         private static BitmapImage LoadLocalBitmap(Uri uri)
