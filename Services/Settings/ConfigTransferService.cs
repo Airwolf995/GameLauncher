@@ -75,6 +75,10 @@ namespace GameLauncher.Services.Settings
 
         private readonly ConfigService _configService;
 
+        private string LastBackupPath => _configService.ConfigPath + ".last-backup";
+
+        public DateTime? LastBackup => File.Exists(LastBackupPath) ? File.GetLastWriteTime(LastBackupPath) : null;
+
         public ConfigTransferService(ConfigService configService)
         {
             _configService = configService ?? throw new ArgumentNullException(nameof(configService));
@@ -101,7 +105,23 @@ namespace GameLauncher.Services.Settings
 
             try
             {
+                string markerPath = Path.GetFullPath(LastBackupPath);
+                if (string.Equals(Path.GetFullPath(targetPath), markerPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    Logger.Log("Sicherung abgelehnt: Das Ziel ist die interne Zeitstempeldatei.");
+                    return ConfigTransferResult.WriteFailed;
+                }
+
                 File.WriteAllText(targetPath, json);
+                try
+                {
+                    using var marker = File.Open(markerPath, FileMode.OpenOrCreate, FileAccess.Write);
+                    File.SetLastWriteTimeUtc(marker.SafeFileHandle, DateTime.UtcNow);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Logger.Error("Sicherungszeitpunkt konnte nicht gespeichert werden", ex);
+                }
                 Logger.Log($"Konfiguration wurde gesichert: {targetPath}");
                 return ConfigTransferResult.Success;
             }

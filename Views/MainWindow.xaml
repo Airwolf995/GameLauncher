@@ -1,4 +1,4 @@
-﻿<Window x:Class="GameLauncher.MainWindow"
+<Window x:Class="GameLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -422,6 +422,7 @@
                              Style="{StaticResource ModernTextBox}"
                              Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                              TextChanged="LibraryViewStateChanged"
+                             PreviewKeyDown="SearchBox_PreviewKeyDown"
                              Tag="{loc:Loc Key=Main.SearchPlaceholder}"/>
                     <Button x:Name="ClearSearchButton" 
                             Content="✕" 
@@ -492,8 +493,9 @@
                             Click="MoreActions_Click" ToolTip="{loc:Loc Key=Main.MoreActions}">
                         <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#CCCCCC" VerticalAlignment="Center"/>
                         <Button.ContextMenu>
-                            <ContextMenu x:Name="MoreActionsMenu" Placement="Bottom">
+                            <ContextMenu x:Name="MoreActionsMenu" Placement="Custom">
                                 <MenuItem Header="{loc:Loc Key=Main.ImportGames}" Click="ImportGames_Click"/>
+                                <MenuItem Header="{loc:Loc Key=Main.PlayTimeOverview}" Click="PlayTimeOverview_Click"/>
                                 <MenuItem Header="{loc:Loc Key=Main.RefreshLibrary}" Click="RefreshLibrary_Click"/>
                                 <MenuItem Header="{loc:Loc Key=Main.Settings}" Click="Settings_Click"/>
                             </ContextMenu>
@@ -515,6 +517,7 @@
                  VirtualizingPanel.ScrollUnit="Pixel"
                  VirtualizingPanel.CacheLengthUnit="Item"
                  VirtualizingPanel.CacheLength="2,2"
+                 PreviewKeyDown="GameListControl_PreviewKeyDown"
                  SizeChanged="GameListControl_SizeChanged">
             
             <ListBox.Resources>
@@ -625,7 +628,10 @@
 
         <!-- Status Bar -->
         <Border Grid.Row="2" Background="{DynamicResource AccentColor}" Padding="10,5">
-            <TextBlock x:Name="StatusText" Text="{Binding StatusText}" Foreground="{DynamicResource AccentForeground}" FontSize="12" HorizontalAlignment="Left"/>
+            <DockPanel>
+                <Button x:Name="ScanDetailsButton" DockPanel.Dock="Right" Visibility="Collapsed" Content="{loc:Loc Key=Main.ScanDetails}" Click="ScanDetails_Click"/>
+                <TextBlock x:Name="StatusText" Text="{Binding StatusText}" Foreground="{DynamicResource AccentForeground}" FontSize="12" HorizontalAlignment="Left"/>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

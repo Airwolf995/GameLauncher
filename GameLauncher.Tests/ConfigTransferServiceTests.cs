@@ -27,6 +27,48 @@ public sealed class ConfigTransferServiceTests
     }
 
     [Fact]
+    public void Export_WeistZeitstempeldateiAlsZielZurueck()
+    {
+        RunInTempDirectory(directory =>
+        {
+            string configPath = Path.Combine(directory, "config.json");
+            using var config = new ConfigService(configPath);
+            var transfer = new ConfigTransferService(config);
+            string marker = configPath + ".last-backup";
+            string equivalentPath = Path.Combine(directory, ".", "CONFIG.JSON.LAST-BACKUP");
+
+            Assert.Equal(ConfigTransferResult.WriteFailed, transfer.Export(equivalentPath));
+            Assert.False(File.Exists(marker));
+            Assert.Null(transfer.LastBackup);
+
+            Assert.Equal(ConfigTransferResult.Success, transfer.Export(Path.Combine(directory, "sicherung.json")));
+            DateTime stamp = Assert.IsType<DateTime>(transfer.LastBackup);
+            Assert.Equal(ConfigTransferResult.WriteFailed, transfer.Export(marker));
+            Assert.Equal(stamp, transfer.LastBackup);
+        });
+    }
+
+    [Fact]
+    public void Sicherungszeitpunkt_BleibtBeiSchreibfehlerUndImportErhalten()
+    {
+        RunInTempDirectory(directory =>
+        {
+            using var config = new ConfigService(Path.Combine(directory, "config.json"));
+            var transfer = new ConfigTransferService(config);
+            Assert.Null(transfer.LastBackup);
+            string target = Path.Combine(directory, "sicherung.json");
+            Assert.Equal(ConfigTransferResult.Success, transfer.Export(target));
+            DateTime stamp = Assert.IsType<DateTime>(transfer.LastBackup);
+
+            var reopened = new ConfigTransferService(config);
+            Assert.Equal(ConfigTransferResult.WriteFailed, reopened.Export(directory));
+            Assert.Equal(stamp, reopened.LastBackup);
+            Assert.Equal(ConfigTransferResult.Success, reopened.Import(target));
+            Assert.Equal(stamp, reopened.LastBackup);
+        });
+    }
+
+    [Fact]
     public void Import_UebernimmtDieDateiUndSichertDenBisherigenStand()
     {
         RunInTempDirectory(directory =>

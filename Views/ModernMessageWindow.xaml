@@ -7,7 +7,7 @@
         MinHeight="180"
         MaxHeight="560"
         WindowStartupLocation="CenterScreen"
-        Background="#1E1E1E"
+        Background="Transparent"
         ResizeMode="NoResize"
         WindowStyle="None"
         AllowsTransparency="True">
@@ -53,7 +53,7 @@
         </Style>
     </Window.Resources>
 
-    <Border BorderBrush="{DynamicResource AccentColor}" BorderThickness="2" CornerRadius="10">
+    <Border Background="#1E1E1E" BorderBrush="{DynamicResource AccentColor}" BorderThickness="2" CornerRadius="10">
         <Grid Margin="20">
             <!--
                 Die mittlere Zeile waechst mit dem Text. Vorher hatte das Fenster
@@ -82,13 +82,15 @@
                 wachsen lassen.
             -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="400">
-                <TextBlock x:Name="MessageText" 
-                          Text="{loc:Loc Key=Common.Loading}" 
-                          FontSize="14" 
-                          Foreground="#CCCCCC"
-                          TextWrapping="Wrap"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Center"/>
+                <StackPanel x:Name="MessagePanel">
+                    <TextBlock x:Name="MessageText"
+                              Text="{loc:Loc Key=Common.Loading}"
+                              FontSize="14"
+                              Foreground="#CCCCCC"
+                              TextWrapping="Wrap"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center"/>
+                </StackPanel>
             </ScrollViewer>
 
             <!-- Buttons -->

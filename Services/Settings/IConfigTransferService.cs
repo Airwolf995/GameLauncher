@@ -7,6 +7,7 @@ namespace GameLauncher.Services.Settings
     /// </summary>
     internal interface IConfigTransferService
     {
+        System.DateTime? LastBackup => null;
         ConfigTransferResult Export(string targetPath);
         ConfigTransferResult Import(string sourcePath);
     }

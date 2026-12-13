@@ -417,6 +417,10 @@ namespace GameLauncher.ViewModels
         /// wird die Konfiguration mitsamt Spielzeiten, Favoriten, Schlagwörtern
         /// und manuellen Einträgen.
         /// </summary>
+        public string LastBackupText => _configTransferService.LastBackup is DateTime lastBackup
+            ? _localization.Format("Settings.LastBackup", lastBackup)
+            : _localization.Get("Settings.NoBackup");
+
         private void ExportConfig()
         {
             string? targetPath = _dialogService.SelectConfigExportTarget(
@@ -427,6 +431,10 @@ namespace GameLauncher.ViewModels
             }
 
             var result = _configTransferService.Export(targetPath);
+            if (result == ConfigTransferResult.Success)
+            {
+                OnPropertyChanged(nameof(LastBackupText));
+            }
             ShowTransferResult(
                 result == ConfigTransferResult.Success
                     ? "Settings.ExportConfigSucceeded"
@@ -524,6 +532,7 @@ namespace GameLauncher.ViewModels
         {
             UpdateButtonText = _localization.Get("Settings.CheckUpdatesNow");
             Behavior.RefreshLocalizedTexts();
+            OnPropertyChanged(nameof(LastBackupText));
         }
 
         private void OnLanguageChanged(object? sender, EventArgs e)

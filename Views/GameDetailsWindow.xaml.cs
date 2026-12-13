@@ -124,12 +124,12 @@ namespace GameLauncher
         {
             if (_game.IsFavorite)
             {
-                FavoriteIcon.Text = "❤";
-                FavoriteIcon.Foreground = System.Windows.Media.Brushes.Red;
+                FavoriteIcon.Text = "★";
+                FavoriteIcon.Foreground = System.Windows.Media.Brushes.Gold;
             }
             else
             {
-                FavoriteIcon.Text = "♡";
+                FavoriteIcon.Text = "☆";
                 FavoriteIcon.Foreground = System.Windows.Media.Brushes.Gray;
             }
         }
