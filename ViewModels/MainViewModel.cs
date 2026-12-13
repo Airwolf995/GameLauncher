@@ -160,9 +160,9 @@ namespace GameLauncher.ViewModels
             set => SetProperty(ref _statusText, value);
         }
 
-        public async Task LoadGamesAsync(bool loadSteamMetadataInBackground = true)
+        public async Task<bool> LoadGamesAsync(bool loadSteamMetadataInBackground = true)
         {
-            if (_disposed) return;
+            if (_disposed) return false;
             var token = _cts.Token;
             StatusText = _localization.Get("Main.StatusLoadingGames");
             try
@@ -189,9 +189,11 @@ namespace GameLauncher.ViewModels
                 }
 
                 await RefreshGamesViewAsync();
+                return !token.IsCancellationRequested;
             }
             catch (OperationCanceledException)
             {
+                return false;
             }
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -89,6 +90,73 @@ namespace GameLauncher
             e.Handled = true;
         }
 
+        private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && GameListControl.Items.Count > 0)
+            {
+                object first = GameListControl.Items[0];
+                e.Handled = FocusLibraryGame(first, first is GameRow row ? row.Games[0] : null);
+            }
+        }
+
+        private void GameListControl_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.OriginalSource is not FrameworkElement { DataContext: Game current }) return;
+
+            if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.Shift)
+            {
+                e.Handled = SearchBox.Focus();
+                return;
+            }
+
+            if (e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down)) return;
+            var items = GameListControl.Items;
+            if (items.Count == 0) return;
+
+            if (items[0] is GameRow)
+            {
+                var rows = items.Cast<GameRow>().ToList();
+                int row = rows.FindIndex(item => item.Games.Contains(current));
+                if (row < 0) return;
+                int column = rows[row].Games.ToList().IndexOf(current);
+                if (e.Key == Key.Up) row = Math.Max(0, row - 1);
+                if (e.Key == Key.Down) row = Math.Min(rows.Count - 1, row + 1);
+                if (e.Key == Key.Left) column--;
+                if (e.Key == Key.Right) column++;
+                var target = rows[row];
+                e.Handled = FocusLibraryGame(target, target.Games[Math.Clamp(column, 0, target.Games.Count - 1)]);
+            }
+            else if (e.Key is Key.Up or Key.Down)
+            {
+                int index = items.IndexOf(current);
+                if (index < 0) return;
+                int step = e.Key == Key.Up ? -1 : 1;
+                e.Handled = FocusLibraryGame(items[Math.Clamp(index + step, 0, items.Count - 1)]);
+            }
+        }
+
+        private bool FocusLibraryGame(object item, Game? card = null)
+        {
+            GameListControl.ScrollIntoView(item);
+            GameListControl.UpdateLayout();
+            if (GameListControl.ItemContainerGenerator.ContainerFromItem(item) is not ListBoxItem container) return false;
+            if (card != null) return FindCard(container, card)?.Focus() == true;
+
+            GameListControl.SelectedItem = item;
+            return container.Focus();
+        }
+
+        private static FrameworkElement? FindCard(DependencyObject node, Game game)
+        {
+            if (node is Border { Focusable: true } card && ReferenceEquals(card.DataContext, game)) return card;
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                var cardInChild = FindCard(System.Windows.Media.VisualTreeHelper.GetChild(node, i), game);
+                if (cardInChild != null) return cardInChild;
+            }
+            return null;
+        }
+
         private void GameTile_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key is not (Key.Enter or Key.Space) || !TryGetGameFromSender(sender, out Game? game))
@@ -97,7 +165,51 @@ namespace GameLauncher
             }
 
             e.Handled = true;
-            OpenGameDetails(game!);
+            if (e.Key == Key.Enter) LaunchGame(game!);
+            else OpenGameDetails(game!);
+        }
+
+        private void ScanDetails_Click(object sender, RoutedEventArgs e)
+        {
+            string summary = string.Join(Environment.NewLine, _gameManager.LastScanSummaries.Select(item =>
+                $"{item.Platform}: {item.Count} – {_localization.Get($"Main.Scan{item.Status}")}"));
+            ModernMessageWindow.Show(summary, _localization.Get("Main.ScanDetails"), owner: this);
+        }
+
+        private void PlayTimeOverview_Click(object sender, RoutedEventArgs e)
+        {
+            var days = new ComboBox { ItemsSource = new[] { 7, 14 }.Select(n => _localization.Format("Main.PlayTimeDays", n)), SelectedIndex = 0, Margin = new Thickness(0, 0, 0, 12) };
+            var dialog = new ModernMessageWindow(string.Empty, _localization.Get("Main.PlayTimeOverview"))
+            {
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            var total = new TextBlock
+            {
+                Foreground = System.Windows.Media.Brushes.White,
+                FontSize = 16,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            dialog.MessagePanel.Children.Insert(0, days);
+            dialog.MessagePanel.Children.Insert(1, total);
+            void Update()
+            {
+                int count = days.SelectedIndex == 1 ? 14 : 7;
+                var today = DateTime.Today;
+                var totals = _gameManager.ReadConfig(config => _viewModel.Games.Select(game => (game.Name, Seconds:
+                    Services.PlayTimeHistory.GetDailySeconds(config.PlayTimeByDay.GetValueOrDefault(game.Id), today).TakeLast(count).Sum()))
+                    .Where(row => row.Seconds > 0).OrderByDescending(row => row.Seconds).ThenBy(row => row.Name).ToList());
+                total.Visibility = totals.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+                total.Text = _localization.Format("Main.PlayTimeTotal", Game.FormatDuration(totals.Sum(row => row.Seconds)));
+                dialog.MessageText.Text = totals.Count == 0 ? _localization.Get("Main.PlayTimeEmpty") :
+                    string.Join(Environment.NewLine, totals.Take(5).Select(row =>
+                        $"{row.Name}: {Game.FormatDuration(row.Seconds)}"));
+            }
+            days.SelectionChanged += (_, _) => Update();
+            Update();
+            dialog.ShowDialog();
         }
 
         private void Play_Click(object sender, RoutedEventArgs e)
@@ -171,8 +283,18 @@ namespace GameLauncher
         {
             if (sender is MenuItem item && item.DataContext is Game game)
             {
+                EditManualGame(game);
+            }
+        }
+
+        private void EditManualGame(Game game, Window? owner = null, bool selectFile = false)
+        {
                 string apiKey = _gameManager.Config.UISettings.SteamGridDbApiKey;
-                var dialog = new AddGameWindow(apiKey, game) { Owner = this };
+                var dialog = new AddGameWindow(apiKey, game) { Owner = owner ?? this };
+                if (selectFile)
+                {
+                    dialog.ContentRendered += (_, _) => dialog.SelectGameFile();
+                }
                 if (dialog.ShowDialog() != true)
                 {
                     return;
@@ -187,7 +309,6 @@ namespace GameLauncher
 
                 _gameManager.UpdateManualGame(game, dialog.GameName, dialog.GamePath, dialog.GameArgs, dialog.GameWorkingDirectory);
                 ShowStatus(_localization.Get("Main.StatusGameUpdated"));
-            }
         }
 
         private async void Delete_Click(object sender, RoutedEventArgs e)
@@ -213,8 +334,20 @@ namespace GameLauncher
             }
         }
 
-        private void LaunchGame(Game game)
+        private void LaunchGame(Game game, Window? owner = null)
         {
+            if (game.IsManual && game.LaunchType == "exe" && !System.IO.File.Exists(Environment.ExpandEnvironmentVariables(game.Path ?? string.Empty)))
+            {
+                if (ModernMessageWindow.Show(
+                    _localization.Format("Main.RepairGameBody", game.Path ?? string.Empty),
+                    _localization.Get("Main.FileMissingTitle"),
+                    ModernMessageWindow.ModernMessageButton.YesNo, owner ?? this) == MessageBoxResult.Yes)
+                {
+                    EditManualGame(game, owner, selectFile: true);
+                }
+                return;
+            }
+
             try
             {
                 _gameManager.LaunchGame(game, notifyUI: false);
@@ -248,7 +381,7 @@ namespace GameLauncher
                 // Logger.Error handled in GameManager
                 if (GameManager.IsMissingFileError(ex))
                 {
-                     ModernMessageWindow.Show(_localization.Format("Main.FileMissingBody", game.Path), _localization.Get("Main.FileMissingTitle"), ModernMessageWindow.ModernMessageButton.OK, this);
+                     ModernMessageWindow.Show(_localization.Format("Main.FileMissingBody", game.Path ?? string.Empty), _localization.Get("Main.FileMissingTitle"), ModernMessageWindow.ModernMessageButton.OK, this);
                 }
                 else
                 {
@@ -262,7 +395,7 @@ namespace GameLauncher
         {
             var details = new GameDetailsWindow(game, _gameManager);
             details.Owner = this;
-            details.LaunchGameRequested += LaunchGame;
+            details.LaunchGameRequested += selected => LaunchGame(selected, details);
             Logger.Log($"Opening details for: {game.Name}");
             details.ShowDialog();
         }

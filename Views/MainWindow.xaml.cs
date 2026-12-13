@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
@@ -56,6 +56,16 @@ namespace GameLauncher
         public MainWindow()
         {
             InitializeComponent();
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.F &&
+                    System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+                {
+                    SearchBox.Focus();
+                    SearchBox.SelectAll();
+                    e.Handled = true;
+                }
+            };
 
             ClampSizeToWorkArea();
 
@@ -281,7 +291,11 @@ namespace GameLauncher
             if (sender is Button button && button.ContextMenu is ContextMenu menu)
             {
                 menu.PlacementTarget = button;
-                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.CustomPopupPlacementCallback = (popupSize, targetSize, _) =>
+                [
+                    new(new Point(targetSize.Width - popupSize.Width, targetSize.Height + 4),
+                        System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal)
+                ];
                 menu.IsOpen = true;
             }
         }
@@ -307,7 +321,8 @@ namespace GameLauncher
             try
             {
                 IsInitialLoading = true;
-                await _viewModel.LoadGamesAsync();
+                if (!await _viewModel.LoadGamesAsync()) return;
+                ScanDetailsButton.Visibility = Visibility.Visible;
                 RefreshList(instant: false);
             }
             catch (Exception ex)

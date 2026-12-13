@@ -7,6 +7,27 @@ namespace GameLauncher.Tests;
 public sealed class GameLibraryLoaderTests
 {
     [Fact]
+    public async Task LoadAsync_MeldetFehlendeBibliothekspfadeAlsNichtErreichbar()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"GameLauncher-{Guid.NewGuid():N}");
+        var config = new GameConfig
+        {
+            SteamLibraryPaths = [Path.Combine(root, "Steam", "steamapps")],
+            XboxLibraryPaths = [Path.Combine(root, "Xbox")],
+            EpicLibraryPaths = [Path.Combine(root, "Epic", "Manifests")]
+        };
+
+        var result = await new GameLibraryLoader().LoadAsync(config, CancellationToken.None);
+
+        foreach (string platform in new[] { Constants.Platforms.Steam, Constants.Platforms.Xbox, Constants.Platforms.Epic })
+        {
+            var summary = Assert.Single(result.Summaries!, row => row.Platform == platform);
+            Assert.Equal(new PlatformScanSummary(platform, 0, PlatformScanStatus.Unavailable), summary);
+            Assert.Contains(platform, result.FailedPlatforms);
+        }
+    }
+
+    [Fact]
     public async Task ScanPlatformAsync_SetztNachFehlerBeimErzeugenMitAnderenScannernFort()
     {
         LibraryScanResult result = await GameLibraryLoader.ScanPlatformAsync(
@@ -26,6 +47,15 @@ public sealed class GameLibraryLoaderTests
             CancellationToken.None);
 
         Assert.Equal(["Testplattform"], result.FailedPlatforms);
+        Assert.Equal(new PlatformScanSummary("Testplattform", 0, PlatformScanStatus.Failed), Assert.Single(result.Summaries!));
+    }
+
+    [Fact]
+    public async Task ScanPlatformAsync_UnterscheidetNullTrefferVonFehlern()
+    {
+        var result = await GameLibraryLoader.ScanPlatformAsync("Testplattform", () => new TestScanner([]), CancellationToken.None);
+        Assert.Equal(new PlatformScanSummary("Testplattform", 0, PlatformScanStatus.Completed), Assert.Single(result.Summaries!));
+        Assert.Empty(result.FailedPlatforms);
     }
 
     [Fact]
@@ -88,6 +118,7 @@ public sealed class GameLibraryLoaderTests
             Assert.False(callerCancellation.IsCancellationRequested);
             Assert.Empty(result.Games);
             Assert.Equal(["Langsame Plattform"], result.FailedPlatforms);
+            Assert.Equal(new PlatformScanSummary("Langsame Plattform", 0, PlatformScanStatus.TimedOut), Assert.Single(result.Summaries!));
         }
         finally
         {

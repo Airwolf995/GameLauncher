@@ -59,14 +59,16 @@ namespace GameLauncher
             ArgsBox.Text = gameToEdit.Args;
         }
 
-        private void Browse_Click(object sender, RoutedEventArgs e)
+        private void Browse_Click(object sender, RoutedEventArgs e) => SelectGameFile();
+
+        internal void SelectGameFile()
         {
             var dialog = new OpenFileDialog
             {
                 Filter = _localization.Get("AddGame.BrowseFilter")
             };
 
-            if (dialog.ShowDialog() == true)
+            if (dialog.ShowDialog(this) == true)
             {
                 PathBox.Text = dialog.FileName;
                 GameWorkingDirectory = "";

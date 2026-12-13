@@ -39,6 +39,8 @@ namespace GameLauncher.Services.GameManagement
         /// Zeitlimit überschritten hat. Die Oberfläche weist damit auf eine
         /// unvollständige Bibliothek hin, statt sie stillschweigend zu verkürzen.
         /// </summary>
+        internal IReadOnlyList<PlatformScanSummary> LastScanSummaries { get; private set; } = [];
+
         public IReadOnlyList<string> LastScanFailures { get; private set; } = [];
 
         public event EventHandler? GamesUpdated
@@ -107,6 +109,7 @@ namespace GameLauncher.Services.GameManagement
             var scanResult = await _libraryLoader.LoadAsync(config, ct);
             var games = scanResult.Games;
             LastScanFailures = scanResult.FailedPlatforms;
+            LastScanSummaries = scanResult.Summaries ?? [];
 
             ApplyStoredState(games);
 

@@ -22,15 +22,17 @@ namespace GameLauncher.Services.GameManagement
         {
             Logger.Log("Starting scanning games parallel...");
 
-            var steamTask = ScanPlatformAsync(Constants.Platforms.Steam, () => new SteamScanner(config.SteamLibraryPaths), cancellationToken);
+            var steamTask = ScanConfiguredPlatformAsync(Constants.Platforms.Steam, () => new SteamScanner(config.SteamLibraryPaths),
+                config.SteamLibraryPaths, cancellationToken);
             var gogTask = ScanPlatformAsync(Constants.Platforms.GOG, () => new GogScanner(), cancellationToken);
             var epicTask = ScanPlatformAsync(Constants.Platforms.Epic, async token =>
             {
                 var (games, hasDirectoryErrors) = await new EpicScanner(config.EpicLibraryPaths).ScanWithStatusAsync(token);
-                return new LibraryScanResult(games, hasDirectoryErrors ? [Constants.Platforms.Epic] : []);
+                return SummarizeScan(Constants.Platforms.Epic, games, HasUnavailablePath(config.EpicLibraryPaths), hasDirectoryErrors);
             }, cancellationToken);
             var eaTask = ScanPlatformAsync(Constants.Platforms.EAApp, () => new EaScanner(), cancellationToken);
-            var xboxTask = ScanPlatformAsync(Constants.Platforms.Xbox, () => new XboxScanner(config.XboxLibraryPaths), cancellationToken);
+            var xboxTask = ScanConfiguredPlatformAsync(Constants.Platforms.Xbox, () => new XboxScanner(config.XboxLibraryPaths),
+                ScannerPathUtility.NormalizeDistinct(config.XboxLibraryPaths), cancellationToken);
             var battleNetTask = ScanPlatformAsync(Constants.Platforms.BattleNet, () => new BattleNetScanner(), cancellationToken);
 
             var ubisoftTask = ScanPlatformAsync(Constants.Platforms.UbisoftConnect, () => new UbisoftScanner(), cancellationToken);
@@ -55,7 +57,29 @@ namespace GameLauncher.Services.GameManagement
                 games = games.DistinctBy(game => game.Id, StringComparer.OrdinalIgnoreCase).ToList();
             }
 
-            return new LibraryScanResult(games, results.SelectMany(result => result.FailedPlatforms).ToList());
+            return new LibraryScanResult(games, results.SelectMany(result => result.FailedPlatforms).ToList(),
+                results.SelectMany(result => result.Summaries ?? []).ToList());
+        }
+
+        private static Task<LibraryScanResult> ScanConfiguredPlatformAsync(string platformName,
+            Func<IPlatformScanner> createScanner, IEnumerable<string> paths, CancellationToken cancellationToken) =>
+            ScanPlatformAsync(platformName, async token =>
+            {
+                var games = await createScanner().ScanAsync(token);
+                return SummarizeScan(platformName, games, HasUnavailablePath(paths));
+            }, cancellationToken);
+
+        private static bool HasUnavailablePath(IEnumerable<string> paths) =>
+            paths.Any(path => !string.IsNullOrWhiteSpace(path) && !Directory.Exists(path));
+
+        private static LibraryScanResult SummarizeScan(string platformName, List<Game> games,
+            bool unavailable, bool hasDirectoryErrors = false)
+        {
+            if (!unavailable && !hasDirectoryErrors) return new LibraryScanResult(games, []);
+
+            var status = games.Count > 0 ? PlatformScanStatus.Partial
+                : unavailable ? PlatformScanStatus.Unavailable : PlatformScanStatus.Failed;
+            return new LibraryScanResult(games, [platformName], [new(platformName, games.Count, status)]);
         }
 
         private static void AddManualGames(GameConfig config, ICollection<Game> games)
@@ -106,8 +130,12 @@ namespace GameLauncher.Services.GameManagement
                 // Auch das Erzeugen im Hintergrund: Die Konstruktoren erkennen
                 // ohne eingetragene Pfade die Bibliotheken selbst, und der
                 // Aufrufer ist beim Start der Oberflächen-Thread.
-                return await Task.Run(() => scan(scanToken), scanToken)
+                var result = await Task.Run(() => scan(scanToken), scanToken)
                     .WaitAsync(timeout, cancellationToken);
+                return result.Summaries is not null ? result : result with
+                {
+                    Summaries = [new(platformName, result.Games.Count, PlatformScanStatus.Completed)]
+                };
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -124,12 +152,12 @@ namespace GameLauncher.Services.GameManagement
                 Logger.Error(
                     $"{platformName}-Scanner hat das Zeitlimit von {timeout.TotalSeconds:0} Sekunden überschritten; " +
                     "die Plattform wird für diesen Durchlauf übersprungen.");
-                return new LibraryScanResult([], [platformName]);
+                return new LibraryScanResult([], [platformName], [new(platformName, 0, PlatformScanStatus.TimedOut)]);
             }
             catch (Exception ex)
             {
                 Logger.Error($"{platformName}-Scanner fehlgeschlagen; die übrigen Plattformen werden weiter geladen.", ex);
-                return new LibraryScanResult([], [platformName]);
+                return new LibraryScanResult([], [platformName], [new(platformName, 0, PlatformScanStatus.Failed)]);
             }
         }
     }
