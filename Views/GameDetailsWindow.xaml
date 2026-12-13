@@ -206,32 +206,21 @@
                     </StackPanel>
                 </ScrollViewer>
 
-            <!-- Footer Action Bar -->
-            <Grid Grid.Row="2">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="FavButton" Click="ToggleFavorite_Click" Width="50" Height="50" Margin="0,0,15,0" Style="{StaticResource GhostButtonStyle}" ToolTip="{loc:Loc Key=Details.FavoriteTooltip}">
+                    <TextBlock x:Name="FavoriteIcon" Text="☆" Foreground="Gray" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Button>
 
-                <Button x:Name="CloseButton" Content="{loc:Loc Key=Details.Back}" Click="Close_Click" Style="{StaticResource GhostButtonStyle}" HorizontalAlignment="Left" Width="Auto"/>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button x:Name="FavButton" Click="ToggleFavorite_Click" Width="50" Height="50" Margin="0,0,15,0" Style="{StaticResource GhostButtonStyle}" ToolTip="{loc:Loc Key=Details.FavoriteTooltip}">
-                        <TextBlock x:Name="FavoriteIcon" Text="☆" Foreground="Gray" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Button>
-                    
-                    <Button x:Name="PlayButton" Click="Play_Click" Width="220" Height="50" Background="{DynamicResource AccentColor}" Foreground="{DynamicResource AccentForeground}" IsDefault="True">
-                        <Button.Effect>
-                            <DropShadowEffect BlurRadius="15" Opacity="0.4" ShadowDepth="0"/>
-                        </Button.Effect>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="▶" FontSize="18" Margin="0,0,10,0"/>
-                            <TextBlock Text="{loc:Loc Key=Details.PlayNow}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </Grid>
+                <Button x:Name="PlayButton" Click="Play_Click" Width="220" Height="50" Background="{DynamicResource AccentColor}" Foreground="{DynamicResource AccentForeground}" IsDefault="True">
+                    <Button.Effect>
+                        <DropShadowEffect BlurRadius="15" Opacity="0.4" ShadowDepth="0"/>
+                    </Button.Effect>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="▶" FontSize="18" Margin="0,0,10,0"/>
+                        <TextBlock Text="{loc:Loc Key=Details.PlayNow}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>
