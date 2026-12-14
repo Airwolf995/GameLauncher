@@ -212,6 +212,27 @@ namespace GameLauncher.ViewModels
 
         public Task RefreshSteamMetadataAsync() => RefreshSteamMetadataForCurrentLanguageAsync();
 
+        internal async Task RefreshMissingArtworkAsync(Game game, string missingUrl)
+        {
+            if (_disposed || !_games.Contains(game) || string.IsNullOrEmpty(missingUrl))
+            {
+                return;
+            }
+
+            var ct = _cts.Token;
+            try
+            {
+                await AutomaticArtworkService.RefreshAsync([game], _gameManager.ConfigService, ct, missingUrl);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Ersatzcover für {game.Name} konnte nicht gesucht werden", ex);
+            }
+        }
+
         internal async Task RefreshAutomaticArtworkAsync()
         {
             if (_disposed) return;

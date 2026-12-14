@@ -34,7 +34,6 @@ namespace GameLauncher.Services
         private const int MaxStrongCacheEntries = 1024;
         private const long MaxStrongCacheBytes = 128L * 1024 * 1024;
         private static readonly TimeSpan TemporaryFailureRetryDelay = TimeSpan.FromSeconds(30);
-        private static readonly TimeSpan MissingRemoteImageRetryDelay = TimeSpan.FromHours(24);
 
         private static readonly Dictionary<string, BitmapImage> MemoryStrongCache = new(StringComparer.OrdinalIgnoreCase);
         private static readonly LinkedList<string> MemoryStrongCacheLru = [];
@@ -79,6 +78,9 @@ namespace GameLauncher.Services
 
             return TryGetMemoryStrongCache(path, out _);
         }
+
+        internal static bool IsKnownMissing(string path) =>
+            TryGetActiveFailure(path, out var failed) && failed.Status == GameImageLoadStatus.NotFound;
 
         public static void Invalidate(string path)
         {
@@ -169,6 +171,11 @@ namespace GameLauncher.Services
         {
             if (TryGetMemoryStrongCache(path, out var strongBitmap))
             {
+                if (Uri.TryCreate(path, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+                {
+                    RemoteCache.RecordMemoryHit(uri);
+                }
                 bitmap = strongBitmap;
                 return true;
             }
@@ -292,10 +299,13 @@ namespace GameLauncher.Services
                 ? GameImageLoadStatus.NotFound
                 : GameImageLoadStatus.TemporaryFailure;
 
-        internal static TimeSpan GetFailureRetryDelay(Exception exception) =>
-            exception is HttpRequestException { StatusCode: HttpStatusCode.NotFound }
-                ? MissingRemoteImageRetryDelay
-                : TemporaryFailureRetryDelay;
+        internal static TimeSpan GetFailureRetryDelay(Exception exception) => exception switch
+        {
+            RemoteArtworkCache.RememberedNotFoundException missing =>
+                GetRemainingRetryDelay(missing.RetryAfterUtc, DateTime.UtcNow),
+            HttpRequestException { StatusCode: HttpStatusCode.NotFound } => RemoteArtworkCache.MissingLifetime,
+            _ => TemporaryFailureRetryDelay
+        };
 
         private readonly record struct FailedImageState(
             DateTime RetryAfterUtc,

@@ -6,6 +6,52 @@ namespace GameLauncher.Tests;
 public sealed class AutomaticArtworkTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StartupAndRefreshReuseTheSameMatchUntilItIsUpdated(bool fileExists)
+    {
+        var root = Directory.CreateTempSubdirectory("launcher-match-test-");
+        try
+        {
+            string path = Path.Combine(root.FullName, "cover.json");
+            const string original = "https://example.test/first.png";
+            if (fileExists)
+            {
+                await File.WriteAllTextAsync(path, $$"""{"Url":"{{original}}","CheckedAtUtc":"2026-01-01T00:00:00Z"}""");
+            }
+
+            var lookup = new AutomaticArtworkService.MatchLookup();
+            Assert.Equal(fileExists ? original : null, (await lookup.ReadAsync(path, default))?.Url);
+            const string replacement = "https://example.test/replacement.png";
+            await File.WriteAllTextAsync(path, $$"""{"Url":"{{replacement}}","CheckedAtUtc":"2026-01-01T00:00:00Z"}""");
+            Assert.Equal(fileExists ? original : null, (await lookup.ReadAsync(path, default))?.Url);
+
+            var updated = new AutomaticArtworkService.Match(replacement, DateTime.UtcNow);
+            await lookup.SaveAsync(updated, default);
+            Assert.Equal(updated, await lookup.ReadAsync(path, default));
+            Assert.Equal(updated, await new AutomaticArtworkService.MatchLookup().ReadAsync(path, default));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AutomaticBannerDoesNotReplacePersistedArtwork()
+    {
+        var game = new Game { Name = "Frostpunk", ImageUrl = "https://example.test/original.png" };
+        game.AutomaticImageUrl = "https://example.test/automatic.png";
+
+        string json = System.Text.Json.JsonSerializer.Serialize(game);
+        Assert.Contains("original.png", json);
+        Assert.DoesNotContain("automatic.png", json);
+
+        game.ImageUrl = "https://example.test/selected.png";
+        Assert.Empty(game.AutomaticImageUrl);
+    }
+
+    [Theory]
     [InlineData("""{"data":[{"id":11,"name":"Frostpunk 2"},{"id":7,"name":"Frostpunk™"}]}""", 7)]
     [InlineData("""{"data":[{"id":7,"name":"Frostpunk 2"}]}""", null)]
     [InlineData("""{"data":[{"id":7,"name":"Frostpunk"},{"id":8,"name":"Frostpunk"}]}""", null)]

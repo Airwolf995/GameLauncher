@@ -167,6 +167,8 @@
                         </Path.Style>
                     </Path>
                     <controls:AsyncCoverImage x:Name="LibraryArtwork" ImagePath="{Binding ImageUrl}"
+                                              AutomaticImagePath="{Binding AutomaticImageUrl}"
+                                              AutomaticImageMissing="AutomaticCoverMissing"
                                               FitToTile="True" HorizontalAlignment="Center" VerticalAlignment="Center"
                                               RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Grid>

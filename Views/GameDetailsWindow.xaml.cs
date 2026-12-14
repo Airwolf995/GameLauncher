@@ -30,6 +30,9 @@ namespace GameLauncher
 
         public event Action<Game>? LaunchGameRequested;
 
+        private void AutomaticCoverMissing(object sender, RoutedEventArgs e) =>
+            (Owner as MainWindow)?.AutomaticCoverMissing(sender, e);
+
         public GameDetailsWindow(Game game, GameManager manager)
         {
             InitializeComponent();

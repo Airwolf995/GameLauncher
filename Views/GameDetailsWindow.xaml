@@ -44,6 +44,8 @@
                         <!-- Original uncropped image, centered -->
                         <controls:AsyncCoverImage x:Name="GameImage"
                                                   ImagePath="{Binding ImageUrl}"
+                                                  AutomaticImagePath="{Binding AutomaticImageUrl}"
+                                                  AutomaticImageMissing="AutomaticCoverMissing"
                                                   Stretch="Uniform"
                                                   HorizontalAlignment="Center"
                                                   VerticalAlignment="Center"
