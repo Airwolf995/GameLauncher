@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -14,15 +15,45 @@ namespace GameLauncher.Services
     internal static class AutomaticArtworkService
     {
         private static readonly SemaphoreSlim LookupLimiter = new(2);
+        private static readonly ConditionalWeakTable<Game, MatchLookup> GameLookups = new();
         private static readonly TimeSpan MatchLifetime = TimeSpan.FromDays(14);
         private static readonly TimeSpan MissLifetime = TimeSpan.FromDays(1);
 
-        internal static async Task RefreshAsync(
+        internal static async Task ApplyCachedMatchesAsync(
             IReadOnlyList<Game> games, ConfigService config, CancellationToken ct)
+        {
+            bool hasApiKey = !string.IsNullOrWhiteSpace(config.ReadConfig(current => current.UISettings.SteamGridDbApiKey));
+            string cacheDirectory = GetMatchDirectory();
+            if (!Directory.Exists(cacheDirectory))
+            {
+                return;
+            }
+
+            string iconDirectory = AppPaths.GetExtractedIconsDirectory();
+            foreach (Game game in games)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!NeedsArtwork(game, config, iconDirectory))
+                {
+                    continue;
+                }
+
+                // Diese Spielobjekte sind noch nicht in der Oberfläche eingebunden.
+                var lookup = GameLookups.GetValue(game, _ => new MatchLookup());
+                Match? match = await lookup.ReadAsync(GetMatchPath(cacheDirectory, game, hasApiKey), ct);
+                if (match?.Url is { } url && !HasOverride(game, config))
+                {
+                    game.AutomaticImageUrl = url;
+                }
+            }
+        }
+
+        internal static async Task RefreshAsync(
+            IReadOnlyList<Game> games, ConfigService config, CancellationToken ct, string? missingUrl = null)
         {
             string apiKey = config.ReadConfig(current => current.UISettings.SteamGridDbApiKey);
             var metadata = new MetadataService(apiKey);
-            string cacheDirectory = Path.Combine(AppPaths.GetRemoteArtworkCacheDirectory(), "Matches");
+            string cacheDirectory = GetMatchDirectory();
             string iconDirectory = AppPaths.GetExtractedIconsDirectory();
             var lookups = games.Where(game => NeedsArtwork(game, config, iconDirectory))
                 .Select(game => RefreshGameAsync(game)).ToArray();
@@ -32,34 +63,33 @@ namespace GameLauncher.Services
             {
                 string originalImage = game.ImageUrl;
                 string name = game.Name;
-                string key = Convert.ToHexString(SHA256.HashData(
-                    Encoding.UTF8.GetBytes($"{game.Id}\n{name}\n{!string.IsNullOrWhiteSpace(apiKey)}")));
-                string cachePath = Path.Combine(cacheDirectory, key + ".json");
-                await LookupLimiter.WaitAsync(ct);
+                string cachePath = GetMatchPath(cacheDirectory, game, !string.IsNullOrWhiteSpace(apiKey));
+                var lookup = GameLookups.GetValue(game, _ => new MatchLookup());
+                await lookup.Gate.WaitAsync(ct);
                 try
                 {
-                    if (!CanApply())
+                    if (!CanApply() || (missingUrl != null && game.AutomaticImageUrl != missingUrl))
                     {
                         return;
                     }
 
-                    Match? match = await ReadMatchAsync(cachePath, ct);
-                    if (match?.Url is { } cachedUrl)
+                    Match? match = await lookup.ReadAsync(cachePath, ct);
+                    if (!CanApply())
                     {
-                        var cached = await GameImageBitmapCache.LoadAsync(cachedUrl, ct);
-                        if (!CanApply())
-                        {
-                            return;
-                        }
-                        if (cached.Bitmap != null)
-                        {
-                            game.ImageUrl = cachedUrl;
-                            originalImage = cachedUrl;
-                        }
-                        else if (cached.Status == GameImageLoadStatus.NotFound)
-                        {
-                            match = null;
-                        }
+                        return;
+                    }
+                    string? cachedUrl = match?.Url;
+                    bool knownMissing = cachedUrl != null &&
+                        (cachedUrl == missingUrl || GameImageBitmapCache.IsKnownMissing(cachedUrl));
+                    if (knownMissing)
+                    {
+                        match = null;
+                        game.AutomaticImageUrl = "";
+                        Logger.Log($"Automatisches Banner fehlt (HTTP 404), suche Ersatz für {name}.");
+                    }
+                    else if (cachedUrl != null)
+                    {
+                        game.AutomaticImageUrl = cachedUrl;
                     }
 
                     if (match != null && DateTime.UtcNow - match.CheckedAtUtc <
@@ -68,17 +98,35 @@ namespace GameLauncher.Services
                         return;
                     }
 
-                    string? url = await metadata.FindAutomaticBannerAsync(name, ct);
+                    await LookupLimiter.WaitAsync(ct);
+                    string? url;
+                    try
+                    {
+                        url = await metadata.FindAutomaticBannerAsync(name, ct);
+                    }
+                    finally
+                    {
+                        LookupLimiter.Release();
+                    }
                     ct.ThrowIfCancellationRequested();
                     if (url != null && CanApply())
                     {
-                        game.ImageUrl = url;
+                        game.AutomaticImageUrl = url;
                         Logger.Log($"Automatisches Querbanner gefunden: {game.Platform} – {name}");
                     }
 
-                    // Ein zeitweilig fehlender Treffer ersetzt keine bisher brauchbare Zuordnung.
-                    byte[] data = JsonSerializer.SerializeToUtf8Bytes(new Match(url ?? match?.Url, DateTime.UtcNow));
-                    await Task.Run(() => RemoteArtworkCache.WriteAtomically(cachePath, data), ct);
+                    string? previousUrl = match?.Url;
+                    if (previousUrl != null && GameImageBitmapCache.IsKnownMissing(previousUrl))
+                    {
+                        previousUrl = null;
+                        if (url == null && CanApply())
+                        {
+                            game.AutomaticImageUrl = "";
+                        }
+                    }
+
+                    // Eine weiterhin abrufbare Zuordnung bleibt bei einer erfolglosen Suche erhalten.
+                    await lookup.SaveAsync(new Match(url ?? previousUrl, DateTime.UtcNow), ct);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
@@ -86,12 +134,22 @@ namespace GameLauncher.Services
                 }
                 finally
                 {
-                    LookupLimiter.Release();
+                    lookup.Gate.Release();
                 }
 
                 bool CanApply() => !ct.IsCancellationRequested && game.Name == name &&
                     game.ImageUrl == originalImage && !HasOverride(game, config);
             }
+        }
+
+        private static string GetMatchDirectory() =>
+            Path.Combine(AppPaths.GetRemoteArtworkCacheDirectory(), "Matches");
+
+        private static string GetMatchPath(string directory, Game game, bool hasApiKey)
+        {
+            string key = Convert.ToHexString(SHA256.HashData(
+                Encoding.UTF8.GetBytes($"{game.Id}\n{game.Name}\n{hasApiKey}")));
+            return Path.Combine(directory, key + ".json");
         }
 
         internal static bool NeedsArtwork(Game game, ConfigService config, string iconDirectory) =>
@@ -117,6 +175,31 @@ namespace GameLauncher.Services
             }
         }
 
-        private sealed record Match(string? Url, DateTime CheckedAtUtc);
+        internal sealed record Match(string? Url, DateTime CheckedAtUtc);
+
+        internal sealed class MatchLookup
+        {
+            public SemaphoreSlim Gate { get; } = new(1);
+            private string? _path;
+            private Match? _match;
+
+            public async Task<Match?> ReadAsync(string path, CancellationToken ct)
+            {
+                if (_path != path)
+                {
+                    _match = await ReadMatchAsync(path, ct);
+                    _path = path;
+                }
+
+                return _match;
+            }
+
+            public async Task SaveAsync(Match match, CancellationToken ct)
+            {
+                _match = match;
+                byte[] data = JsonSerializer.SerializeToUtf8Bytes(match);
+                await Task.Run(() => RemoteArtworkCache.WriteAtomically(_path!, data), ct);
+            }
+        }
     }
 }

@@ -24,6 +24,7 @@ namespace GameLauncher.Models
             {
                 if (SetProperty(ref _name, value ?? ""))
                 {
+                    AutomaticImageUrl = "";
                     OnPropertyChanged(nameof(DisplayName));
                 }
             }
@@ -72,8 +73,18 @@ namespace GameLauncher.Models
 
                 _imageUrl = value;
                 _resolvedImageUrl = null; // Invalidate cache
+                AutomaticImageUrl = "";
                 OnPropertyChanged();
             }
+        }
+
+        private string _automaticImageUrl = "";
+
+        [JsonIgnore]
+        public string AutomaticImageUrl
+        {
+            get => _automaticImageUrl;
+            internal set => SetProperty(ref _automaticImageUrl, value);
         }
 
         private static string ResolveImageUrl(string raw)

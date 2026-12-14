@@ -112,6 +112,7 @@ namespace GameLauncher.Services.GameManagement
             LastScanSummaries = scanResult.Summaries ?? [];
 
             ApplyStoredState(games);
+            await AutomaticArtworkService.ApplyCachedMatchesAsync(games, _configService, ct);
 
             var currentLanguage = Services.Localization.LocalizationService.Instance.CurrentLanguage;
             int cachedMetadataCount = 0;

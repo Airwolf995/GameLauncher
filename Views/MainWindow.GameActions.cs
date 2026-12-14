@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using GameLauncher.Controls;
 using GameLauncher.Models;
 using GameLauncher.Services;
 using GameLauncher.Services.GameManagement;
@@ -418,6 +419,14 @@ namespace GameLauncher
                      ModernMessageWindow.Show(_localization.Get("Main.LaunchErrorBody"), _localization.Get("Common.Error"), ModernMessageWindow.ModernMessageButton.OK, this);
                 }
                 ShowStatus(_localization.Get("Main.StatusError"));
+            }
+        }
+
+        internal async void AutomaticCoverMissing(object sender, RoutedEventArgs e)
+        {
+            if (sender is AsyncCoverImage { DataContext: Game game } image)
+            {
+                await _viewModel.RefreshMissingArtworkAsync(game, image.AutomaticImagePath);
             }
         }
 

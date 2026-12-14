@@ -18,9 +18,16 @@ namespace GameLauncher.Controls
             typeof(AsyncCoverImage),
             new PropertyMetadata(string.Empty, OnImagePathChanged));
 
+        public static readonly DependencyProperty AutomaticImagePathProperty = DependencyProperty.Register(
+            nameof(AutomaticImagePath),
+            typeof(string),
+            typeof(AsyncCoverImage),
+            new PropertyMetadata(string.Empty, OnImagePathChanged));
+
         private CancellationTokenSource? _loadCts;
 
         public bool FitToTile { get; set; }
+        public event RoutedEventHandler? AutomaticImageMissing;
 
         public AsyncCoverImage()
         {
@@ -32,6 +39,12 @@ namespace GameLauncher.Controls
         {
             get => (string)GetValue(ImagePathProperty);
             set => SetValue(ImagePathProperty, value);
+        }
+
+        public string AutomaticImagePath
+        {
+            get => (string)GetValue(AutomaticImagePathProperty);
+            set => SetValue(AutomaticImagePathProperty, value);
         }
 
         private static void OnImagePathChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs e)
@@ -56,7 +69,8 @@ namespace GameLauncher.Controls
             CancelCurrentLoad();
             SetCurrentValue(SourceProperty, null);
 
-            string imagePath = ImagePath;
+            string fallbackPath = ImagePath;
+            string imagePath = string.IsNullOrWhiteSpace(AutomaticImagePath) ? fallbackPath : AutomaticImagePath;
             if (string.IsNullOrWhiteSpace(imagePath))
             {
                 return;
@@ -67,22 +81,26 @@ namespace GameLauncher.Controls
 
             try
             {
-                GameImageLoadResult result = await LoadWithSingleRetryAsync(
+                var result = await LoadWithSingleRetryAsync(
                     imagePath,
                     GameImageBitmapCache.LoadAsync,
                     Task.Delay,
-                    loadCts.Token);
-
-                if (result.Bitmap != null &&
-                    !loadCts.IsCancellationRequested &&
-                    ReferenceEquals(_loadCts, loadCts) &&
-                    string.Equals(ImagePath, imagePath, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (FitToTile)
+                    loadCts.Token,
+                    async () =>
                     {
-                        ApplyTileLayout(result.Bitmap);
-                    }
-                    SetCurrentValue(SourceProperty, result.Bitmap);
+                        if (!string.IsNullOrWhiteSpace(fallbackPath) &&
+                            !string.Equals(fallbackPath, imagePath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var fallback = await GameImageBitmapCache.LoadAsync(fallbackPath, loadCts.Token);
+                            Display(fallback.Bitmap);
+                        }
+                    });
+                Display(result.Bitmap);
+                if (result.Status == GameImageLoadStatus.NotFound &&
+                    ReferenceEquals(_loadCts, loadCts) && !loadCts.IsCancellationRequested &&
+                    string.Equals(imagePath, AutomaticImagePath, StringComparison.Ordinal))
+                {
+                    AutomaticImageMissing?.Invoke(this, new RoutedEventArgs());
                 }
             }
             catch (OperationCanceledException)
@@ -101,6 +119,20 @@ namespace GameLauncher.Controls
 
                 loadCts.Dispose();
             }
+
+            void Display(BitmapSource? bitmap)
+            {
+                if (bitmap == null || loadCts.IsCancellationRequested || !ReferenceEquals(_loadCts, loadCts))
+                {
+                    return;
+                }
+
+                if (FitToTile)
+                {
+                    ApplyTileLayout(bitmap);
+                }
+                SetCurrentValue(SourceProperty, bitmap);
+            }
         }
 
         private void ApplyTileLayout(BitmapSource bitmap)
@@ -116,9 +148,14 @@ namespace GameLauncher.Controls
             string imagePath,
             Func<string, CancellationToken, Task<GameImageLoadResult>> loadAsync,
             Func<TimeSpan, CancellationToken, Task> delayAsync,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Func<Task>? showFallback = null)
         {
             GameImageLoadResult result = await loadAsync(imagePath, cancellationToken);
+            if (result.Bitmap == null && showFallback != null)
+            {
+                await showFallback();
+            }
             if (!result.ShouldRetryAutomatically)
             {
                 return result;

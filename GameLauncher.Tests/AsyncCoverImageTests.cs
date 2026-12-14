@@ -10,6 +10,7 @@ namespace GameLauncher.Tests
         {
             int loadCount = 0;
             int delayCount = 0;
+            bool fallbackShown = false;
             TimeSpan retryDelay = TimeSpan.FromSeconds(30);
 
             GameImageLoadResult result = await AsyncCoverImage.LoadWithSingleRetryAsync(
@@ -24,11 +25,17 @@ namespace GameLauncher.Tests
                 },
                 (delay, _) =>
                 {
+                    Assert.True(fallbackShown);
                     delayCount++;
                     Assert.Equal(retryDelay, delay);
                     return Task.CompletedTask;
                 },
-                CancellationToken.None);
+                CancellationToken.None,
+                () =>
+                {
+                    fallbackShown = true;
+                    return Task.CompletedTask;
+                });
 
             Assert.Equal(GameImageLoadStatus.TemporaryFailure, result.Status);
             Assert.Equal(2, loadCount);
