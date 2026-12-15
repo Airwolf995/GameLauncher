@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using GameLauncher.Models;
 using GameLauncher.Services.GameManagement;
 
@@ -29,7 +30,7 @@ namespace GameLauncher.Tests
                 using (var manager = new GameManager(configPath))
                 {
                     var game = manager.AddManualGame("Spiel", Path.Combine(root, "bin", "spiel.exe"),
-                        customImage: Path.Combine(root, "cover.png"), notifyUI: false, workingDirectory: root);
+                        notifyUI: false, workingDirectory: root);
                     Assert.Equal(root, game.WorkingDirectory);
                     manager.UpdateManualGame(game, "Neuer Titel", game.Path, "-fullscreen");
                 }
@@ -114,6 +115,44 @@ namespace GameLauncher.Tests
                 Assert.False(manager.Config.GameTags.ContainsKey(game.Id));
                 Assert.False(manager.Config.ImageOverrides.ContainsKey(game.Id));
                 Assert.False(File.Exists(imagePath));
+            }
+            finally
+            {
+                CleanupTempRoot(tempRoot);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RemoveManualGame_BereinigtGespeicherteErsatzbilder(bool coverIsShared)
+        {
+            var tempRoot = CreateTempRoot();
+            var imagesDirectory = Path.Combine(tempRoot, "images");
+            var originalPath = Path.Combine(imagesDirectory, "original.png");
+            var coverPath = Path.Combine(imagesDirectory, "cover.jpg");
+
+            try
+            {
+                Directory.CreateDirectory(imagesDirectory);
+                File.WriteAllText(originalPath, "Ursprüngliches Bild");
+                File.WriteAllText(coverPath, "Gewähltes Cover");
+
+                using var manager = new GameManager(Path.Combine(tempRoot, "config.json"));
+                var storedGame = new Game { Id = "manual_cleanup", IsManual = true, ImageUrl = originalPath };
+                manager.Config.ManualGames.Add(storedGame);
+                manager.Config.ImageOverrides[storedGame.Id] = coverPath;
+                if (coverIsShared)
+                {
+                    manager.Config.ManualGames.Add(new Game { Id = "manual_shared", IsManual = true, ImageUrl = coverPath });
+                }
+
+                var runtimeGame = GameManager.CreateManualRuntimeGame(storedGame);
+                runtimeGame.ImageUrl = coverPath;
+                manager.RemoveManualGame(runtimeGame, notifyUI: false);
+
+                Assert.False(File.Exists(originalPath));
+                Assert.Equal(coverIsShared, File.Exists(coverPath));
             }
             finally
             {
@@ -219,7 +258,7 @@ namespace GameLauncher.Tests
         }
 
         [Fact]
-        public void UpdateManualGame_UebernimmtEingabenUndBehaeltIdSowieSpielzeit()
+        public async Task UpdateManualGame_UebernimmtEingabenUndBehaeltIdSowieSpielzeit()
         {
             var tempRoot = CreateTempRoot();
             var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
@@ -229,10 +268,15 @@ namespace GameLauncher.Tests
             try
             {
                 string gameId;
+                string savedCover;
+                Directory.CreateDirectory(tempRoot);
+                File.WriteAllText(coverPath, "Cover");
                 using (var manager = new GameManager(configPath))
                 {
                     // URI und eigenes Bild, damit kein Symbol ins Benutzerprofil extrahiert wird.
-                    var game = manager.AddManualGame("Alt", "steam://rungameid/1", "", coverPath, notifyUI: false);
+                    var game = manager.AddManualGame("Alt", "steam://rungameid/1", notifyUI: false);
+                    Assert.True(await manager.SetGameImageAsync(game, coverPath, notifyUI: false));
+                    savedCover = game.ImageUrl;
                     gameId = game.Id;
                     manager.Config.PlayTime[gameId] = new PlayTimeEntry { Name = "Alt", Seconds = 3600 };
                     manager.Config.Favorites.Add(gameId);
@@ -256,7 +300,7 @@ namespace GameLauncher.Tests
                 Assert.Equal("Neu", stored.Name);
                 Assert.Equal(newPath, stored.Path);
                 Assert.Equal("-windowed", stored.Args);
-                Assert.Equal(coverPath, stored.ImageUrl);
+                Assert.Equal(savedCover, stored.ImageUrl);
                 Assert.Equal(3600, reloaded.Config.PlayTime[gameId].Seconds);
                 Assert.Contains(gameId, reloaded.Config.Favorites);
             }
@@ -267,7 +311,7 @@ namespace GameLauncher.Tests
         }
 
         [Fact]
-        public void SetManualGameImage_ZweimalGleicherNameBehaeltDasBild()
+        public async Task SetGameImage_ZweimalGleicherNameBehaeltDasBild()
         {
             var tempRoot = CreateTempRoot();
             var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
@@ -284,8 +328,8 @@ namespace GameLauncher.Tests
                 var game = new Game { Id = "manual_bild", Name = "Bildtest", IsManual = true };
                 manager.Config.ManualGames.Add(game);
 
-                manager.SetManualGameImage(game, firstSource, notifyUI: false);
-                manager.SetManualGameImage(game, secondSource, notifyUI: false);
+                Assert.True(await manager.SetGameImageAsync(game, firstSource, notifyUI: false));
+                Assert.True(await manager.SetGameImageAsync(game, secondSource, notifyUI: false));
 
                 // Beide Male heißt das Ziel images\manual_bild.png; das zweite Bild darf
                 // nicht als "altes, nicht mehr verwendetes" Bild gelöscht werden.
@@ -300,7 +344,7 @@ namespace GameLauncher.Tests
         }
 
         [Fact]
-        public void SetManualGameImage_GleichnamigeSpieleBehaltenIhrEigenesBild()
+        public async Task SetGameImage_GleichnamigeSpieleBehaltenIhrEigenesBild()
         {
             var tempRoot = CreateTempRoot();
             var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
@@ -317,8 +361,8 @@ namespace GameLauncher.Tests
                 var steamGame = new Game { Id = "steam_1091500", Name = "Cyberpunk 2077" };
                 var gogGame = new Game { Id = "gog_1423049311", Name = "Cyberpunk 2077" };
 
-                manager.SetManualGameImage(steamGame, steamSource, notifyUI: false);
-                manager.SetManualGameImage(gogGame, gogSource, notifyUI: false);
+                Assert.True(await manager.SetGameImageAsync(steamGame, steamSource, notifyUI: false));
+                Assert.True(await manager.SetGameImageAsync(gogGame, gogSource, notifyUI: false));
 
                 Assert.Equal("Steam-Bild", File.ReadAllText(steamGame.ImageUrl));
                 Assert.Equal("GOG-Bild", File.ReadAllText(gogGame.ImageUrl));
@@ -330,7 +374,7 @@ namespace GameLauncher.Tests
         }
 
         [Fact]
-        public void SetDownloadedGameImage_UebernimmtCoverOhneKopieUndBereinigtAltesBild()
+        public async Task SetGameImage_ImportiertCoverUndBereinigtAltesBild()
         {
             var tempRoot = CreateTempRoot();
             var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
@@ -348,13 +392,14 @@ namespace GameLauncher.Tests
                 var game = new Game { Id = "manual_cover", Name = "Covertest", IsManual = true, ImageUrl = oldImage };
                 manager.Config.ManualGames.Add(game);
 
-                manager.SetDownloadedGameImage(game, downloadedCover);
+                Assert.True(await manager.SetGameImageAsync(game, downloadedCover));
 
-                Assert.Equal(downloadedCover, game.ImageUrl);
-                Assert.Equal(downloadedCover, manager.Config.ImageOverrides[game.Id]);
+                Assert.Equal(Path.Combine(tempRoot, "images", "manual_cover.png"), game.ImageUrl);
+                Assert.Equal(game.ImageUrl, manager.Config.ImageOverrides[game.Id]);
+                Assert.Equal("Neues Cover", File.ReadAllText(game.ImageUrl));
                 Assert.True(File.Exists(downloadedCover));
                 Assert.False(File.Exists(oldImage));
-                Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(oldImage)!));
+                Assert.Single(Directory.GetFiles(Path.GetDirectoryName(oldImage)!));
             }
             finally
             {
@@ -363,11 +408,11 @@ namespace GameLauncher.Tests
         }
 
         [Fact]
-        public void SetDownloadedGameImage_GleichesCoverBleibtErhalten()
+        public async Task SetGameImage_EigeneDateiBleibtErhalten()
         {
             var tempRoot = CreateTempRoot();
             var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
-            var cover = Path.Combine(tempRoot, "images", "cover.png");
+            var cover = Path.Combine(tempRoot, "images", "manual_gleich.png");
 
             try
             {
@@ -378,7 +423,7 @@ namespace GameLauncher.Tests
                 var game = new Game { Id = "manual_gleich", Name = "Gleiches Cover", IsManual = true, ImageUrl = cover };
                 manager.Config.ManualGames.Add(game);
 
-                manager.SetDownloadedGameImage(game, cover);
+                Assert.True(await manager.SetGameImageAsync(game, cover));
 
                 Assert.True(File.Exists(cover));
                 Assert.Equal(cover, manager.Config.ImageOverrides[game.Id]);

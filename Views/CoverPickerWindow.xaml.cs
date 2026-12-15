@@ -71,7 +71,7 @@ namespace GameLauncher
                     ? _localization.Get("CoverPicker.NoneFound")
                     : _localization.Format("CoverPicker.FoundSummary", candidates.Count);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (_searchToken.IsCancellationRequested)
             {
                 // Der Dialog wurde während der Suche geschlossen.
             }

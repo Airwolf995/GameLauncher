@@ -260,7 +260,7 @@ namespace GameLauncher.Services.GameManagement
         internal static bool IsMissingFileError(Exception ex) =>
             ex is System.ComponentModel.Win32Exception { NativeErrorCode: 2 or 3 };
 
-        public Game AddManualGame(string name, string path, string args = "", string customImage = "", bool notifyUI = true, string workingDirectory = "")
+        public Game AddManualGame(string name, string path, string args = "", bool notifyUI = true, string workingDirectory = "")
         {
             string id = $"manual_{DateTime.Now.Ticks}";
             var game = new Game
@@ -272,11 +272,7 @@ namespace GameLauncher.Services.GameManagement
             };
             ApplyManualGameInput(game, name, path, args);
 
-            if (!string.IsNullOrEmpty(customImage))
-            {
-                game.ImageUrl = customImage;
-            }
-            else if (game.LaunchType == "exe")
+            if (game.LaunchType == "exe")
             {
                 game.ImageUrl = IconExtractor.GetIconFromExe(game.Path, id);
             }
@@ -384,7 +380,8 @@ namespace GameLauncher.Services.GameManagement
 
         public void RemoveManualGame(Game game, bool notifyUI = true)
         {
-            bool wasRemoved = false;
+            string? storedImage = null;
+            string? overrideImage = null;
             _configService.UpdateConfig(config =>
             {
                 var toRemove = config.ManualGames.FirstOrDefault(candidate => candidate.Id == game.Id);
@@ -393,6 +390,7 @@ namespace GameLauncher.Services.GameManagement
                     return;
                 }
 
+                storedImage = toRemove.ImageUrl;
                 config.ManualGames.Remove(toRemove);
                 config.Favorites.Remove(game.Id);
                 config.LastPlayed.Remove(game.Id);
@@ -400,17 +398,20 @@ namespace GameLauncher.Services.GameManagement
                 config.PlayTimeByDay.Remove(game.Id);
                 config.HiddenGames.Remove(game.Id);
                 config.GameTags.Remove(game.Id);
-                config.ImageOverrides.Remove(game.Id);
-                wasRemoved = true;
+                config.ImageOverrides.Remove(game.Id, out overrideImage);
             });
 
-            if (!wasRemoved)
+            if (storedImage == null)
             {
                 return;
             }
 
-            _imageService.CleanupImageIfUnused(game.Id, game.ImageUrl);
             _configService.SaveConfig();
+            _imageService.CleanupImageIfUnused(game.Id, storedImage);
+            if (overrideImage != null)
+            {
+                _imageService.CleanupImageIfUnused(game.Id, overrideImage);
+            }
             Logger.Log($"Removed manual game: {game.Name}");
 
             if (notifyUI)
@@ -430,22 +431,15 @@ namespace GameLauncher.Services.GameManagement
             }
         }
 
-        public void SetManualGameImage(Game game, string imagePath, bool notifyUI = true)
+        public async Task<bool> SetGameImageAsync(Game game, string source, bool notifyUI = true)
         {
-            _imageService.SetManualGameImage(game, imagePath);
-            if (notifyUI)
+            bool saved = await _imageService.SetGameImageAsync(game, source);
+            if (saved && notifyUI)
             {
                 _stateService.RaiseGamesUpdated();
             }
+            return saved;
         }
-
-        /// <summary>
-        /// Übernimmt ein über die Cover-Suche heruntergeladenes Bild. Meldet die
-        /// Änderung nicht selbst; der Aufrufer bearbeitet das Spiel anschließend
-        /// mit UpdateManualGame, das die Bibliothek aktualisiert.
-        /// </summary>
-        public void SetDownloadedGameImage(Game game, string downloadedImagePath) =>
-            _imageService.SetDownloadedGameImage(game, downloadedImagePath);
 
         public void HideGame(Game game, bool notifyUI = true)
         {

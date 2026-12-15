@@ -1,3 +1,4 @@
+using System.Net.Http;
 using GameLauncher.Services;
 
 namespace GameLauncher.Tests;
@@ -155,5 +156,20 @@ public sealed class MetadataServiceCoverTests
         var candidates = await service.GetCoverCandidatesAsync("   ");
 
         Assert.Empty(candidates);
+    }
+
+    [Fact]
+    public async Task GetCoverCandidatesAsync_MeldetNichtErreichbareSuche()
+    {
+        using var client = new HttpClient(new UnreachableCoverSearch());
+        var service = new MetadataService(client);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.GetCoverCandidatesAsync("Portal 2"));
+    }
+
+    private sealed class UnreachableCoverSearch : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(new HttpRequestException("Testserver nicht erreichbar"));
     }
 }
