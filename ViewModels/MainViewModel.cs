@@ -349,7 +349,7 @@ namespace GameLauncher.ViewModels
                 else if (game.Platform == Constants.Platforms.BattleNet) battleNet++;
             }
 
-            string summary = _localization.Format("Main.StatusSummary", _games.Count, steam, gog, epic, ubi, ea, xbox, battleNet, manual);
+            string summary = _localization.Format("Main.StatusSummary", steam, gog, epic, ubi, ea, xbox, battleNet, manual);
 
             // Fehlgeschlagene Plattformen benennen, damit eine unvollständige
             // Bibliothek nicht wie ein normales Ergebnis aussieht.
