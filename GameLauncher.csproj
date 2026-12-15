@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Resource Include="Resources\Images\game.ico" />
+    <Resource Include="Resources\Images\Game-Launcher.png" />
   </ItemGroup>
 
   <ItemGroup>

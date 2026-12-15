@@ -44,7 +44,9 @@
             <!-- Sidebar -->
             <Border Background="#2D2D30" CornerRadius="12,0,0,12">
                 <StackPanel Margin="24,48,24,24">
-                    <Image Source="pack://application:,,,/Resources/Images/game.ico" Width="80" Height="80" Margin="0,0,0,32">
+                    <Image Source="pack://application:,,,/Resources/Images/Game-Launcher.png"
+                           Width="80" Height="80" Margin="0,0,0,32"
+                           RenderOptions.BitmapScalingMode="HighQuality">
                         <Image.Effect>
                             <DropShadowEffect BlurRadius="15" Opacity="0.3" ShadowDepth="0"/>
                         </Image.Effect>
@@ -55,8 +57,6 @@
                         <TextBlock x:Name="Step1Indicator" Text="{loc:Loc Key=Wizard.Step1}" Foreground="#007ACC" Margin="0,8" FontSize="15" FontWeight="SemiBold"/>
                         <TextBlock x:Name="Step2Indicator" Text="{loc:Loc Key=Wizard.Step2}" Foreground="#888888" Margin="0,8" FontSize="15"/>
                         <TextBlock x:Name="Step3Indicator" Text="{loc:Loc Key=Wizard.Step3}" Foreground="#888888" Margin="0,8" FontSize="15"/>
-                        <TextBlock x:Name="Step4Indicator" Text="{loc:Loc Key=Wizard.Step4}" Foreground="#888888" Margin="0,8" FontSize="15"/>
-                        <TextBlock x:Name="Step5Indicator" Text="{loc:Loc Key=Wizard.Step5}" Foreground="#888888" Margin="0,8" FontSize="15"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -73,12 +73,9 @@
                     
                     <!-- Step 1: Welcome -->
                     <StackPanel x:Name="Step1" Visibility="Visible">
-                        <TextBlock Text="{loc:Loc Key=Wizard.WelcomeHeadline}" FontSize="32" FontWeight="Bold" Margin="0,0,0,24"/>
+                        <TextBlock Text="{loc:Loc Key=Wizard.Step1}" FontSize="32" FontWeight="Bold" Margin="0,0,0,24"/>
                         <TextBlock Text="{loc:Loc Key=Wizard.WelcomeBody}" 
                                  FontSize="16" TextWrapping="Wrap" Foreground="#CCCCCC" Margin="0,0,0,24" LineHeight="24"/>
-                        <TextBlock Text="{loc:Loc Key=Wizard.WelcomeTime}" 
-                                 FontSize="14" Foreground="#888888" Margin="0,0,0,16"/>
-                        <TextBlock Text="{loc:Loc Key=Wizard.LanguagePrompt}" FontSize="13" Margin="0,0,0,6"/>
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="EnglishLanguageButton"
                                     Content="{loc:Loc Key=Language.English}"
@@ -92,63 +89,35 @@
                         <TextBlock Text="{loc:Loc Key=Wizard.LanguageHelp}" FontSize="12" Foreground="#888888" Margin="0,10,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
 
-                    <!-- Step 2: Spiele -->
-                    <StackPanel x:Name="Step2" Visibility="Collapsed">
-                        <TextBlock Text="{loc:Loc Key=Wizard.GamesHeadline}" FontSize="32" FontWeight="Bold" Margin="0,0,0,12"/>
-                        <TextBlock Text="{loc:Loc Key=Wizard.GamesBody}"
-                                 FontSize="15" TextWrapping="Wrap" Foreground="#CCCCCC" Margin="0,0,0,16" LineHeight="22"/>
-
-                        <Border Background="#2D2D30" CornerRadius="8" Padding="12" Margin="0,0,0,8">
-                            <StackPanel>
-                                <TextBlock Text="{loc:Loc Key=Wizard.GamesPlatformsTitle}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,3"/>
-                                <TextBlock Text="{loc:Loc Key=Wizard.GamesPlatformsBody}" FontSize="12" Foreground="#AAAAAA" TextWrapping="Wrap" LineHeight="18"/>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Text="{loc:Loc Key=Wizard.GamesFooter}"
-                                 FontSize="12" Foreground="#888888" Margin="0,10,0,0" FontStyle="Italic" TextWrapping="Wrap"/>
-                    </StackPanel>
-
-                    <ScrollViewer x:Name="Step3" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+                    <ScrollViewer x:Name="Step2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
                         <StackPanel>
-                            <TextBlock Text="{loc:Loc Key=Wizard.LibrariesHeadline}" FontSize="32" FontWeight="Bold" Margin="0,0,0,12"/>
+                            <TextBlock Text="{loc:Loc Key=Wizard.Step2}" FontSize="32" FontWeight="Bold" Margin="0,0,0,12"/>
 
-                            <TextBlock x:Name="LibraryDetectionStatusText" Text="{loc:Loc Key=Wizard.LibrariesIdle}" Foreground="#888888" FontSize="12" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="LibraryDetectionStatusText" Text="{loc:Loc Key=Wizard.LibrarySearchInProgress}" Foreground="#CCCCCC" FontSize="14" LineHeight="20" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
-                            <StackPanel x:Name="LibraryPathInputsPanel" Visibility="Collapsed">
-                                <TextBlock Text="{loc:Loc Key=Wizard.LibrariesBody}"
-                                         FontSize="15" TextWrapping="Wrap" Foreground="#CCCCCC" Margin="0,0,0,16" LineHeight="22"/>
+                            <Expander x:Name="LibraryPathEditor" Header="{loc:Loc Key=Wizard.EditPaths}"
+                                      Foreground="White" Visibility="Collapsed">
+                                <StackPanel Margin="0,10,0,0">
 
-                                <TextBlock Text="{loc:Loc Key=Wizard.SteamPaths}" FontSize="13" Margin="0,0,0,5"/>
-                                <TextBox x:Name="WizardSteamPathsBox" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                                    <TextBlock Text="{loc:Loc Key=Wizard.SteamPaths}" FontSize="13" Margin="0,0,0,5"/>
+                                    <TextBox x:Name="WizardSteamPathsBox" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
 
-                                <TextBlock Text="{loc:Loc Key=Wizard.EpicPaths}" FontSize="13" Margin="0,0,0,5"/>
-                                <TextBox x:Name="WizardEpicPathsBox" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                                    <TextBlock Text="{loc:Loc Key=Wizard.EpicPaths}" FontSize="13" Margin="0,0,0,5"/>
+                                    <TextBox x:Name="WizardEpicPathsBox" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
 
-                                <TextBlock Text="{loc:Loc Key=Wizard.XboxPaths}" FontSize="13" Margin="0,0,0,5"/>
-                                <TextBox x:Name="WizardXboxPathsBox" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+                                    <TextBlock Text="{loc:Loc Key=Wizard.XboxPaths}" FontSize="13" Margin="0,0,0,5"/>
+                                    <TextBox x:Name="WizardXboxPathsBox" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
 
-                                <TextBlock Text="{loc:Loc Key=Wizard.GogPaths}" FontSize="13" Margin="0,0,0,5"/>
-                                <TextBox x:Name="WizardGogPathsBox" Height="54" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
-
-                                <TextBlock Text="{loc:Loc Key=Wizard.UbisoftPaths}" FontSize="13" Margin="0,0,0,5"/>
-                                <TextBox x:Name="WizardUbisoftPathsBox" Height="54" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
-
-                                <TextBlock Text="{loc:Loc Key=Wizard.EaPaths}" FontSize="13" Margin="0,0,0,5"/>
-                                <TextBox x:Name="WizardEaPathsBox" Height="54" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
-
-                                <TextBlock Text="{loc:Loc Key=Wizard.AutomaticPathHelp}"
-                                           FontSize="12" Foreground="#888888" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,8"/>
-
-                                <TextBlock Text="{loc:Loc Key=Wizard.PathHelp}"
-                                         FontSize="12" Foreground="#888888" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,8"/>
-                            </StackPanel>
+                                    <TextBlock Text="{loc:Loc Key=Wizard.PathHelp}"
+                                             FontSize="12" Foreground="#888888" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,8"/>
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
                     </ScrollViewer>
 
-                    <!-- Step 4: Appearance -->
-                    <StackPanel x:Name="Step4" Visibility="Collapsed">
-                        <TextBlock Text="{loc:Loc Key=Wizard.AppearanceHeadline}" FontSize="32" FontWeight="Bold" Margin="0,0,0,24"/>
+                    <!-- Design -->
+                    <StackPanel x:Name="Step3" Visibility="Collapsed">
+                        <TextBlock Text="{loc:Loc Key=Wizard.Step3}" FontSize="32" FontWeight="Bold" Margin="0,0,0,24"/>
                         <TextBlock Text="{loc:Loc Key=Wizard.AppearanceBody}" 
                                  FontSize="16" TextWrapping="Wrap" Foreground="#CCCCCC" Margin="0,0,0,24"/>
                         
@@ -177,16 +146,6 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Step 5: Finish -->
-                    <StackPanel x:Name="Step5" Visibility="Collapsed">
-                        <TextBlock Text="{loc:Loc Key=Wizard.FinishHeadline}" FontSize="32" FontWeight="Bold" Margin="0,0,0,24"/>
-                        <TextBlock Text="{loc:Loc Key=Wizard.FinishBody}" 
-                                 FontSize="16" TextWrapping="Wrap" Foreground="#CCCCCC" Margin="0,0,0,24" LineHeight="24"/>
-                        
-                        <TextBlock Text="{loc:Loc Key=Wizard.FinishEnjoy}" 
-                                 FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentColor}" HorizontalAlignment="Center" Margin="0,48,0,0"/>
-                    </StackPanel>
-
                 </Grid>
 
                 <!-- Navigation Buttons -->
@@ -195,7 +154,7 @@
                     
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="BtnNext" Content="{loc:Loc Key=Common.Next}" Style="{StaticResource ModernButton}" Click="BtnNext_Click" IsDefault="True"/>
-                        <Button x:Name="BtnFinish" Content="{loc:Loc Key=Common.Finish}" Style="{StaticResource ModernButton}" Click="BtnFinish_Click" IsDefault="True" Visibility="Collapsed"/>
+                        <Button x:Name="BtnFinish" Content="{loc:Loc Key=Wizard.SearchGames}" Style="{StaticResource ModernButton}" Click="BtnFinish_Click" IsDefault="True" Visibility="Collapsed"/>
                     </StackPanel>
                 </Grid>
 

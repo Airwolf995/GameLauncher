@@ -14,13 +14,13 @@ namespace GameLauncher
 {
     public partial class SetupWizardWindow : Window
     {
-        private const int TotalSteps = 5;
+        private const int TotalSteps = 3;
 
         private int _currentStep = 1;
         private readonly GameManager _gameManager;
         private readonly LocalizationService _localization = LocalizationService.Instance;
         private readonly Services.UISettingsService _uiSettingsService = new();
-        private bool _libraryPathsDetected;
+        private (string Platform, int Count)[]? _detectedLibraries;
         private string _selectedLanguageCode = "en";
 
         public SetupWizardWindow(GameManager gameManager)
@@ -68,23 +68,31 @@ namespace GameLauncher
             Step1.Visibility = _currentStep == 1 ? Visibility.Visible : Visibility.Collapsed;
             Step2.Visibility = _currentStep == 2 ? Visibility.Visible : Visibility.Collapsed;
             Step3.Visibility = _currentStep == 3 ? Visibility.Visible : Visibility.Collapsed;
-            Step4.Visibility = _currentStep == 4 ? Visibility.Visible : Visibility.Collapsed;
-            Step5.Visibility = _currentStep == 5 ? Visibility.Visible : Visibility.Collapsed;
-
-            if (_currentStep == 3 && !_libraryPathsDetected)
-            {
-                await DetectLibraryPathsAsync();
-            }
 
             UpdateIndicator(Step1Indicator, _currentStep == 1);
             UpdateIndicator(Step2Indicator, _currentStep == 2);
             UpdateIndicator(Step3Indicator, _currentStep == 3);
-            UpdateIndicator(Step4Indicator, _currentStep == 4);
-            UpdateIndicator(Step5Indicator, _currentStep == 5);
 
             BtnBack.Visibility = _currentStep > 1 ? Visibility.Visible : Visibility.Hidden;
             BtnNext.Visibility = _currentStep < TotalSteps ? Visibility.Visible : Visibility.Collapsed;
             BtnFinish.Visibility = _currentStep == TotalSteps ? Visibility.Visible : Visibility.Collapsed;
+
+            if (_currentStep == 2)
+            {
+                if (_detectedLibraries is null)
+                {
+                    await DetectLibraryPathsAsync();
+                }
+
+                if (_detectedLibraries is not null)
+                {
+                    var lines = _detectedLibraries.Select(library => library.Count > 0
+                        ? _localization.Format("Wizard.DetectionFound", library.Platform, library.Count)
+                        : _localization.Format("Wizard.DetectionNotFound", library.Platform));
+                    LibraryDetectionStatusText.Text = string.Join(Environment.NewLine,
+                        lines.Append(_localization.Get("Wizard.BattleNetScan")));
+                }
+            }
         }
 
         private void UpdateIndicator(TextBlock indicator, bool isActive)
@@ -156,7 +164,7 @@ namespace GameLauncher
                 Xbox: config.XboxLibraryPaths.ToList()));
 
             LibraryDetectionStatusText.Text = _localization.Get("Wizard.LibrarySearchInProgress");
-            LibraryPathInputsPanel.Visibility = Visibility.Collapsed;
+            LibraryPathEditor.Visibility = Visibility.Collapsed;
             BtnNext.IsEnabled = false;
             BtnBack.IsEnabled = false;
 
@@ -175,22 +183,16 @@ namespace GameLauncher
                 WizardSteamPathsBox.Text = Services.PathListFormatter.FormatLines(detectedPaths.Steam);
                 WizardEpicPathsBox.Text = Services.PathListFormatter.FormatLines(detectedPaths.Epic);
                 WizardXboxPathsBox.Text = Services.PathListFormatter.FormatLines(detectedPaths.Xbox);
-                WizardGogPathsBox.Text = Services.PathListFormatter.FormatLines(detectedPaths.Gog);
-                WizardUbisoftPathsBox.Text = Services.PathListFormatter.FormatLines(detectedPaths.Ubisoft);
-                WizardEaPathsBox.Text = Services.PathListFormatter.FormatLines(detectedPaths.Ea);
 
-                var statusParts = new[]
-                {
-                    BuildDetectionStatus("Steam", detectedPaths.Steam.Count),
-                    BuildDetectionStatus("Epic", detectedPaths.Epic.Count),
-                    BuildDetectionStatus("Xbox", detectedPaths.Xbox.Count),
-                    BuildDetectionStatus("GOG", detectedPaths.Gog.Count),
-                    BuildDetectionStatus("Ubisoft", detectedPaths.Ubisoft.Count),
-                    BuildDetectionStatus("EA", detectedPaths.Ea.Count)
-                };
-
-                LibraryDetectionStatusText.Text = string.Join(" | ", statusParts);
-                _libraryPathsDetected = true;
+                _detectedLibraries =
+                [
+                    ("Steam", detectedPaths.Steam.Count),
+                    ("Epic Games", detectedPaths.Epic.Count),
+                    ("Xbox", detectedPaths.Xbox.Count),
+                    ("GOG", detectedPaths.Gog.Count),
+                    ("Ubisoft", detectedPaths.Ubisoft.Count),
+                    ("EA", detectedPaths.Ea.Count)
+                ];
             }
             catch (Exception ex)
             {
@@ -198,23 +200,15 @@ namespace GameLauncher
                 WizardSteamPathsBox.Text = Services.PathListFormatter.FormatLines(configuredPaths.Steam);
                 WizardEpicPathsBox.Text = Services.PathListFormatter.FormatLines(configuredPaths.Epic);
                 WizardXboxPathsBox.Text = Services.PathListFormatter.FormatLines(configuredPaths.Xbox);
-                WizardGogPathsBox.Text = string.Empty;
-                WizardUbisoftPathsBox.Text = string.Empty;
-                WizardEaPathsBox.Text = string.Empty;
                 LibraryDetectionStatusText.Text = _localization.Get("Wizard.LibrarySearchFailed");
             }
             finally
             {
-                LibraryPathInputsPanel.Visibility = Visibility.Visible;
+                LibraryPathEditor.Visibility = Visibility.Visible;
                 BtnNext.IsEnabled = true;
                 BtnBack.IsEnabled = true;
             }
         }
-
-        private static string BuildDetectionStatus(string platform, int count) =>
-            count > 0
-                ? LocalizationService.Instance.Format("Wizard.DetectionFound", platform, count)
-                : LocalizationService.Instance.Format("Wizard.DetectionNotFound", platform);
 
         private static List<string> GetConfiguredOrDetectedPaths(List<string> configuredPaths, Func<List<string>> detectPaths) =>
             configuredPaths.Count > 0 ? configuredPaths.ToList() : detectPaths();
