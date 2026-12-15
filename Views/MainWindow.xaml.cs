@@ -166,10 +166,13 @@ namespace GameLauncher
             _trayController.Initialize(RestoreFromTray, ExitApplication);
         }
 
-        private void RestoreFromTray()
+        internal void RestoreFromTray()
         {
             Show();
-            WindowState = WindowState.Normal;
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = WindowState.Normal;
+            }
             Activate();
             _trayController.HideTrayIcon();
         }

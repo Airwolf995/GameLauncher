@@ -9,6 +9,8 @@ namespace GameLauncher
     {
         private static Mutex? _mutex;
         private static bool _ownsMutex;
+        private EventWaitHandle? _activationEvent;
+        private RegisteredWaitHandle? _activationWait;
 
         /// <summary>
         /// Verhindert eine Lawine von Meldungsfenstern: Tritt derselbe Fehler bei
@@ -27,18 +29,19 @@ namespace GameLauncher
             // Einzelinstanz-Sperre unten und beendete sich sofort wieder.
             WaitForPreviousInstance(e.Args);
 
-            localization.ApplyLanguageCode(Services.ConfigService.GetStoredLanguageCode());
-
+            // Das Signal kann bereits eintreffen, während das Hauptfenster aufgebaut wird.
+            _activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, appName + "_Activate");
             _mutex = new Mutex(true, appName, out createdNew);
             _ownsMutex = createdNew;
 
             if (!createdNew)
             {
-                // App is already running!
-                MessageBox.Show(localization.Get("App.AlreadyRunning"), localization.Get("AppName"), MessageBoxButton.OK, MessageBoxImage.Information);
+                _activationEvent.Set();
                 Shutdown();
                 return;
             }
+
+            localization.ApplyLanguageCode(Services.ConfigService.GetStoredLanguageCode());
 
             // Initialize Logger
             Models.Logger.Initialize();
@@ -75,6 +78,12 @@ namespace GameLauncher
                 // Manually startup MainWindow to catch construction errors
                 var mainWindow = new MainWindow();
                 mainWindow.Show();
+                _activationWait = ThreadPool.RegisterWaitForSingleObject(
+                    _activationEvent,
+                    (_, _) => Dispatcher.InvokeAsync(mainWindow.RestoreFromTray),
+                    null,
+                    Timeout.Infinite,
+                    executeOnlyOnce: false);
             }
             catch (Exception ex)
             {
@@ -137,7 +146,7 @@ namespace GameLauncher
         /// Wartet, bis die vorherige Sitzung beendet ist. Das Zeitlimit
         /// verhindert, dass ein haengengebliebener Vorgaenger den Start
         /// dauerhaft blockiert - laeuft es ab, greift danach die regulaere
-        /// Einzelinstanz-Sperre mit ihrem Hinweis.
+        /// Einzelinstanz-Sperre und aktiviert das vorhandene Fenster.
         /// </summary>
         private static void WaitForPreviousInstance(string[] arguments)
         {
@@ -166,6 +175,8 @@ namespace GameLauncher
 
         protected override void OnExit(ExitEventArgs e)
         {
+            _activationWait?.Unregister(null);
+            _activationEvent?.Dispose();
             Models.Logger.Log("Application shutting down.");
             Models.Logger.Shutdown();
 

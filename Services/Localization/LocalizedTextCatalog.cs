@@ -7,7 +7,6 @@ namespace GameLauncher.Services.Localization
         private static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>
         {
             ["AppName"] = "Game Launcher",
-            ["App.AlreadyRunning"] = "Game Launcher is already running.",
             ["App.CrashTitle"] = "Crash",
             ["App.UnhandledError"] = "Unhandled Error: {0}",
             ["App.RecoverableErrorTitle"] = "Something went wrong",
@@ -335,7 +334,6 @@ namespace GameLauncher.Services.Localization
         private static readonly IReadOnlyDictionary<string, string> German = new Dictionary<string, string>
         {
             ["AppName"] = "Game Launcher",
-            ["App.AlreadyRunning"] = "Der Game Launcher läuft bereits.",
             ["App.CrashTitle"] = "Absturz",
             ["App.UnhandledError"] = "Unbehandelter Fehler: {0}",
             ["App.RecoverableErrorTitle"] = "Etwas ist schiefgelaufen",
