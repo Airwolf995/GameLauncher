@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -165,7 +164,17 @@ namespace GameLauncher.Services
             }
 
             candidates.AddRange(await GetSteamGridDbCoversAsync(gameName, ct));
-            candidates.AddRange(await GetSteamStoreCoversAsync(gameName, ct));
+            try
+            {
+                string json = await _httpClient.GetStringAsync(BuildSteamStoreSearchUrl(gameName), ct);
+                candidates.AddRange(ParseSteamStoreCovers(json));
+            }
+            catch (Exception ex) when (candidates.Count > 0 && !ct.IsCancellationRequested &&
+                                       ex is HttpRequestException or OperationCanceledException)
+            {
+                Logger.Error($"Steam-Titelbildsuche für {gameName} fehlgeschlagen", ex);
+            }
+
             return await FilterAvailableCoversAsync(candidates, IsCoverAvailableAsync, ct);
         }
 
@@ -388,24 +397,6 @@ namespace GameLauncher.Services
                 .Replace(" - ", " ").Replace(" – ", " ").Replace(" — ", " ")
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        private async Task<List<CoverCandidate>> GetSteamStoreCoversAsync(string gameName, CancellationToken ct)
-        {
-            try
-            {
-                string json = await _httpClient.GetStringAsync(BuildSteamStoreSearchUrl(gameName), ct);
-                return ParseSteamStoreCovers(json);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Steam-Titelbildsuche für {gameName} fehlgeschlagen", ex);
-                return [];
-            }
-        }
-
         internal static string BuildSteamStoreSearchUrl(string gameName) =>
             $"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(gameName)}&l=english&cc=US";
 
@@ -514,45 +505,6 @@ namespace GameLauncher.Services
             }
 
             return false;
-        }
-
-        public async Task<string?> DownloadImageAsync(string url, string gameName, CancellationToken ct = default)
-        {
-            try
-            {
-                string cacheDir = AppPaths.GetDownloadedCoversDirectory();
-                if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
-
-                string safeName = string.Join("_", gameName.Split(Path.GetInvalidFileNameChars()));
-                string urlHash = GetDeterministicHash(url);
-                string filePath = Path.Combine(cacheDir, $"{safeName}_cover_{urlHash}.png");
-
-                if (File.Exists(filePath) && (await GameImageBitmapCache.LoadAsync(filePath, ct)).Bitmap != null)
-                {
-                    Logger.Log($"Cover for {gameName} is already cached locally.");
-                    return filePath;
-                }
-
-                var (bytes, _) = await GameImageBitmapCache.LoadRemoteArtworkAsync(new Uri(url), ct);
-                await Task.Run(() => RemoteArtworkCache.WriteAtomically(filePath, bytes), ct);
-                GameImageBitmapCache.Invalidate(filePath);
-                return filePath;
-            }
-            catch (Exception ex)
-            {
-                 Logger.Error($"Error downloading image {url}", ex);
-                 return null;
-            }
-        }
-
-        private static string GetDeterministicHash(string input)
-        {
-            uint hash = 2166136261;
-            foreach (char c in input)
-            {
-                hash = (hash ^ c) * 16777619;
-            }
-            return hash.ToString("X8");
         }
     }
 }

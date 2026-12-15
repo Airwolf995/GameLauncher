@@ -45,7 +45,7 @@ namespace GameLauncher.Tests
         }
 
         [Fact]
-        public async Task SetManualGameImage_InvalidatesBitmapCacheForTargetPath()
+        public async Task SetGameImage_InvalidatesBitmapCacheForTargetPath()
         {
             var tempRoot = Path.Combine(Path.GetTempPath(), "GameLauncherTests", Guid.NewGuid().ToString("N"));
             var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
@@ -74,7 +74,7 @@ namespace GameLauncher.Tests
                 var game = new Game { Id = "manual_test_game", Name = "Testspiel", IsManual = true };
                 manager.UpdateConfig(config => config.ManualGames.Add(game));
 
-                manager.SetManualGameImage(game, sourceImagePath);
+                Assert.True(await manager.SetGameImageAsync(game, sourceImagePath));
 
                 Assert.False(GameImageBitmapCache.IsCached(targetPath));
                 Assert.Equal(targetPath, game.ImageUrl);
