@@ -25,13 +25,16 @@ namespace GameLauncher
             if (dialog.ShowDialog() == true)
             {
                 // Add game in manager but don't trigger the global event (that would cause a full reload/re-animation)
-                var newGame = _gameManager.AddManualGame(dialog.GameName, dialog.GamePath, dialog.GameArgs, dialog.GameCoverPath, notifyUI: false, workingDirectory: dialog.GameWorkingDirectory);
+                var newGame = _gameManager.AddManualGame(dialog.GameName, dialog.GamePath, dialog.GameArgs, notifyUI: false, workingDirectory: dialog.GameWorkingDirectory);
                 
+                bool coverSaved = string.IsNullOrEmpty(dialog.SelectedCoverSource) ||
+                    await _gameManager.SetGameImageAsync(newGame, dialog.SelectedCoverSource, notifyUI: false);
+
                 // Add to our main collection instantly via ViewModel
                 _viewModel.Games.Add(newGame);
                 
                 await _viewModel.RebuildLibraryViewAsync();
-                ShowStatus(_localization.Get("Main.StatusGameAdded"));
+                ShowStatus(_localization.Get(coverSaved ? "Main.StatusGameAdded" : "Main.StatusCoverDownloadFailed"));
                 Logger.Log("User added a manual game. Added instantly to list.");
                 
                 // Refresh instantly so the new item (Opacity 0) becomes visible immediately
@@ -236,7 +239,11 @@ namespace GameLauncher
 
                 if (dialog.ShowDialog() == true)
                 {
-                    _gameManager.SetManualGameImage(game, dialog.FileName, notifyUI: false);
+                    if (!await _gameManager.SetGameImageAsync(game, dialog.FileName, notifyUI: false))
+                    {
+                        ShowStatus(_localization.Get("Main.StatusCoverDownloadFailed"));
+                        return;
+                    }
                     await _viewModel.RebuildLibraryViewAsync();
                     RefreshList(instant: true);
                     ShowStatus(_localization.Get("Main.StatusImageUpdated"));
@@ -258,14 +265,12 @@ namespace GameLauncher
                 return;
             }
 
-            string? path = await metadata.DownloadImageAsync(cover.ImageUrl, game.Name);
-            if (path == null)
+            if (!await _gameManager.SetGameImageAsync(game, cover.ImageUrl, notifyUI: false))
             {
                 ShowStatus(_localization.Get("Main.StatusCoverDownloadFailed"));
                 return;
             }
 
-            _gameManager.SetDownloadedGameImage(game, path);
             await _viewModel.RebuildLibraryViewAsync();
             RefreshList(instant: true);
             ShowStatus(_localization.Get("Main.StatusImageUpdated"));
@@ -310,36 +315,34 @@ namespace GameLauncher
             }
         }
 
-        private void Edit_Click(object sender, RoutedEventArgs e)
+        private async void Edit_Click(object sender, RoutedEventArgs e)
         {
             if (sender is MenuItem item && item.DataContext is Game game)
             {
-                EditManualGame(game);
+                await EditManualGameAsync(game);
             }
         }
 
-        private void EditManualGame(Game game, Window? owner = null, bool selectFile = false)
+        private async Task EditManualGameAsync(Game game, Window? owner = null, bool selectFile = false)
         {
-                string apiKey = _gameManager.Config.UISettings.SteamGridDbApiKey;
-                var dialog = new AddGameWindow(apiKey, game) { Owner = owner ?? this };
-                if (selectFile)
-                {
-                    dialog.ContentRendered += (_, _) => dialog.SelectGameFile();
-                }
-                if (dialog.ShowDialog() != true)
-                {
-                    return;
-                }
+            string apiKey = _gameManager.Config.UISettings.SteamGridDbApiKey;
+            var dialog = new AddGameWindow(apiKey, game) { Owner = owner ?? this };
+            if (selectFile)
+            {
+                dialog.ContentRendered += (_, _) => dialog.SelectGameFile();
+            }
+            if (dialog.ShowDialog() != true)
+            {
+                return;
+            }
 
-                // Das Bild zuerst setzen: UpdateManualGame meldet die Änderung
-                // und löst damit die Aktualisierung der Bibliothek aus.
-                if (!string.IsNullOrEmpty(dialog.GameCoverPath))
-                {
-                    _gameManager.SetDownloadedGameImage(game, dialog.GameCoverPath);
-                }
+            // Das Bild zuerst setzen: UpdateManualGame meldet die Änderung
+            // und löst damit die Aktualisierung der Bibliothek aus.
+            bool coverSaved = string.IsNullOrEmpty(dialog.SelectedCoverSource) ||
+                await _gameManager.SetGameImageAsync(game, dialog.SelectedCoverSource, notifyUI: false);
 
-                _gameManager.UpdateManualGame(game, dialog.GameName, dialog.GamePath, dialog.GameArgs, dialog.GameWorkingDirectory);
-                ShowStatus(_localization.Get("Main.StatusGameUpdated"));
+            _gameManager.UpdateManualGame(game, dialog.GameName, dialog.GamePath, dialog.GameArgs, dialog.GameWorkingDirectory);
+            ShowStatus(_localization.Get(coverSaved ? "Main.StatusGameUpdated" : "Main.StatusCoverDownloadFailed"));
         }
 
         private async void Delete_Click(object sender, RoutedEventArgs e)
@@ -365,7 +368,7 @@ namespace GameLauncher
             }
         }
 
-        private void LaunchGame(Game game, Window? owner = null)
+        private async void LaunchGame(Game game, Window? owner = null)
         {
             if (game.IsManual && game.LaunchType == "exe" && !System.IO.File.Exists(Environment.ExpandEnvironmentVariables(game.Path ?? string.Empty)))
             {
@@ -374,7 +377,7 @@ namespace GameLauncher
                     _localization.Get("Main.FileMissingTitle"),
                     ModernMessageWindow.ModernMessageButton.YesNo, owner ?? this) == MessageBoxResult.Yes)
                 {
-                    EditManualGame(game, owner, selectFile: true);
+                    await EditManualGameAsync(game, owner, selectFile: true);
                 }
                 return;
             }

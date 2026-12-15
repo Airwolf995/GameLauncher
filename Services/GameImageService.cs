@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using GameLauncher.Models;
 
 namespace GameLauncher.Services
@@ -18,55 +19,34 @@ namespace GameLauncher.Services
             _configService = configService;
         }
 
-        /// <summary>
-        /// Sets a custom cover image for a manual game.
-        /// Copies the image to the app's images folder and updates the config.
-        /// </summary>
-        public void SetManualGameImage(Game game, string imagePath)
+        public async Task<bool> SetGameImageAsync(Game game, string source)
         {
             try
             {
-                // Create images folder next to config
                 string configDir = Path.GetDirectoryName(_configService.ConfigPath) ?? AppDomain.CurrentDomain.BaseDirectory;
                 string imagesDir = Path.Combine(configDir, "images");
-                if (!Directory.Exists(imagesDir))
+                string safeId = string.Join("_", game.Id.Split(Path.GetInvalidFileNameChars()));
+                bool isOnline = Uri.TryCreate(source, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+                string extension = isOnline ? ".png" : Path.GetExtension(source);
+                string destination = Path.Combine(imagesDir, safeId + extension);
+
+                if (!IsSameFile(source, destination) || !File.Exists(destination))
                 {
-                    Directory.CreateDirectory(imagesDir);
+                    byte[] bytes = isOnline
+                        ? (await GameImageBitmapCache.LoadRemoteArtworkAsync(uri!, default)).Bytes
+                        : await File.ReadAllBytesAsync(source);
+                    await Task.Run(() => RemoteArtworkCache.WriteAtomically(destination, bytes));
+                    GameImageBitmapCache.Invalidate(destination);
                 }
 
-                // Dateiname aus der Id statt aus dem Namen: Gleichnamige Spiele
-                // verschiedener Plattformen überschrieben sonst gegenseitig ihr Cover.
-                string safeId = string.Join("_", game.Id.Split(Path.GetInvalidFileNameChars()));
-                string extension = Path.GetExtension(imagePath);
-                string destFileName = $"{safeId}{extension}";
-                string destPath = Path.Combine(imagesDir, destFileName);
-
-                // Invalidate bitmap cache before the file is overwritten
-                GameImageBitmapCache.Invalidate(destPath);
-                File.Copy(imagePath, destPath, true);
-
-                ApplyImage(game, destPath);
+                ApplyImage(game, destination);
+                return true;
             }
             catch (Exception ex)
             {
-                Logger.Error($"Error setting image for '{game.Name}'", ex);
-            }
-        }
-
-        /// <summary>
-        /// Übernimmt ein heruntergeladenes Cover ohne Kopie. Es liegt bereits im
-        /// verwalteten Ordner DownloadedCovers; eine Kopie ließe die
-        /// heruntergeladene Datei unbenutzt zurück.
-        /// </summary>
-        public void SetDownloadedGameImage(Game game, string downloadedImagePath)
-        {
-            try
-            {
-                ApplyImage(game, downloadedImagePath);
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Error setting image for '{game.Name}'", ex);
+                Logger.Error($"Cover für '{game.Name}' konnte nicht gespeichert werden", ex);
+                return false;
             }
         }
 
@@ -79,6 +59,11 @@ namespace GameLauncher.Services
             _configService.UpdateConfig(config =>
             {
                 game.ImageUrl = imagePath;
+                var storedGame = config.ManualGames.FirstOrDefault(candidate => candidate.Id == game.Id);
+                if (storedGame != null)
+                {
+                    storedGame.ImageUrl = imagePath;
+                }
                 config.ImageOverrides[game.Id] = imagePath;
             });
             _configService.SaveConfig();

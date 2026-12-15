@@ -108,7 +108,6 @@ namespace GameLauncher.Tests
                 var addedRuntimeGame = manager.AddManualGame(
                     "Testspiel",
                     @"C:\Games\Testspiel.exe",
-                    customImage: @"C:\Images\Testspiel.png",
                     notifyUI: false);
                 var persistedGame = Assert.Single(manager.Config.ManualGames);
 

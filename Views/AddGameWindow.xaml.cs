@@ -17,18 +17,10 @@ namespace GameLauncher
         public string GamePath => PathBox.Text;
         public string GameArgs => ArgsBox.Text;
         public string GameWorkingDirectory { get; private set; } = "";
-        public string GameCoverPath { get; private set; } = "";
+        public string SelectedCoverSource { get; private set; } = "";
 
-        private Services.MetadataService _metadataService;
-        private string _pendingCoverUrl = "";
-        private bool _isClosed;
+        private readonly Services.MetadataService _metadataService;
         private readonly LocalizationService _localization = LocalizationService.Instance;
-
-        protected override void OnClosed(System.EventArgs e)
-        {
-            _isClosed = true;
-            base.OnClosed(e);
-        }
 
         public AddGameWindow(string apiKey = "")
         {
@@ -154,42 +146,12 @@ namespace GameLauncher
             return false;
         }
 
-        private async void Save_Click(object sender, RoutedEventArgs e)
+        private void Save_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrWhiteSpace(GameName) || string.IsNullOrWhiteSpace(GamePath))
             {
                 ModernMessageWindow.Show(_localization.Get("AddGame.ValidationBody"), _localization.Get("Common.Error"), ModernMessageWindow.ModernMessageButton.OK, this);
                 return;
-            }
-            
-            // Download cover if one was found during search
-            if (!string.IsNullOrEmpty(_pendingCoverUrl))
-            {
-                try
-                {
-                    string? localPath = await _metadataService.DownloadImageAsync(_pendingCoverUrl, GameName);
-                    // Abbrechen und das Schließen über die Titelleiste bleiben
-                    // während des Downloads möglich. Der geschlossene Dialog
-                    // darf anschließend weder verändert noch bestätigt werden.
-                    if (_isClosed)
-                    {
-                        return;
-                    }
-
-                    if (localPath != null)
-                    {
-                        GameCoverPath = localPath;
-                    }
-                }
-                catch (System.Exception ex)
-                {
-                    if (_isClosed)
-                    {
-                        return;
-                    }
-
-                    ModernMessageWindow.Show(_localization.Format("AddGame.CoverDownloadError", ex.Message), _localization.Get("Common.Warning"), ModernMessageWindow.ModernMessageButton.OK, this);
-                }
             }
             
             DialogResult = true;
@@ -216,9 +178,28 @@ namespace GameLauncher
                 return;
             }
 
-            _pendingCoverUrl = picker.SelectedCover.ImageUrl;
-            SearchCoverButton.Content = _localization.Get("AddGame.CoverFoundButton");
-            SearchCoverButton.Style = (Style)FindResource("PrimaryButton");
+            SetSelectedCover(picker.SelectedCover.ImageUrl, picker.SelectedCover.SourceLabel);
+        }
+
+        private void SelectCoverFile_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = _localization.Get("Main.ChangeImageDialogFilter"),
+                Title = _localization.Get("Main.ChangeImageDialogTitle")
+            };
+
+            if (dialog.ShowDialog(this) == true)
+            {
+                SetSelectedCover(dialog.FileName, Path.GetFileName(dialog.FileName));
+            }
+        }
+
+        private void SetSelectedCover(string source, string label)
+        {
+            SelectedCoverSource = source;
+            SelectedCoverText.Text = _localization.Format("AddGame.SelectedCover", label);
+            SelectedCoverText.Visibility = Visibility.Visible;
         }
     }
 }
