@@ -107,6 +107,7 @@ namespace GameLauncher.Services.Scanners
                 {
                     Id = gameId,
                     Name = cleanName,
+                    ArtworkTitleAlias = CleanTitle(manifest.EnglishTitle),
                     Path = BuildLaunchUri(manifest.ContentId),
                     Args = "",
                     Platform = Constants.Platforms.EAApp,

@@ -102,7 +102,7 @@ namespace GameLauncher.Services
                     string? url;
                     try
                     {
-                        url = await metadata.FindAutomaticBannerAsync(name, ct);
+                        url = await metadata.FindAutomaticBannerAsync(game, ct);
                     }
                     finally
                     {
@@ -148,7 +148,7 @@ namespace GameLauncher.Services
         private static string GetMatchPath(string directory, Game game, bool hasApiKey)
         {
             string key = Convert.ToHexString(SHA256.HashData(
-                Encoding.UTF8.GetBytes($"{game.Id}\n{game.Name}\n{hasApiKey}")));
+                Encoding.UTF8.GetBytes($"store-artwork\n{game.Id}\n{game.Name}\n{game.ArtworkTitleAlias}\n{game.StoreBannerUrl}\n{hasApiKey}")));
             return Path.Combine(directory, key + ".json");
         }
 

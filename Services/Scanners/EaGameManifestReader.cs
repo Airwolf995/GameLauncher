@@ -95,7 +95,8 @@ namespace GameLauncher.Services.Scanners
                 return null;
             }
 
-            return new EaGameManifest(contentId, ReadTitle(document, language));
+            return new EaGameManifest(contentId, ReadTitle(document, language),
+                ReadGameTitle(document, "en_US") ?? ReadLocaleInfoTitle(document, "en_US"));
         }
 
         private static string? ReadTitle(XDocument document, AppLanguage language)
@@ -137,5 +138,5 @@ namespace GameLauncher.Services.Scanners
     /// <summary>
     /// Startkennung und Titel eines EA-Spiels aus dessen Installationsdaten.
     /// </summary>
-    internal sealed record EaGameManifest(string ContentId, string? Title);
+    internal sealed record EaGameManifest(string ContentId, string? Title, string? EnglishTitle = null);
 }

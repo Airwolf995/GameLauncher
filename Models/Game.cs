@@ -81,6 +81,12 @@ namespace GameLauncher.Models
         private string _automaticImageUrl = "";
 
         [JsonIgnore]
+        internal string? StoreBannerUrl { get; init; }
+
+        [JsonIgnore]
+        internal string? ArtworkTitleAlias { get; init; }
+
+        [JsonIgnore]
         public string AutomaticImageUrl
         {
             get => _automaticImageUrl;
