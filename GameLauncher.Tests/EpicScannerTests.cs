@@ -17,7 +17,7 @@ public sealed class EpicScannerTests
         {
             string manifest = Path.Combine(directory.FullName, "game.item");
             File.WriteAllText(manifest, """{"DisplayName":"Testspiel","AppName":"test"}""");
-            var scanner = new EpicScanner(["Fehler", directory.FullName]);
+            var scanner = new EpicScanner(["Fehler", directory.FullName], null);
 
             var (games, hasDirectoryErrors) = await scanner.ScanWithStatusAsync(
                 CancellationToken.None,
@@ -25,6 +25,63 @@ public sealed class EpicScannerTests
 
             Assert.True(hasDirectoryErrors);
             Assert.Equal("epic:test", Assert.Single(games).Id);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ScanAsync_ErkenntNeueInstallationenAuchMitAltenManifestenOhneDuplikate(bool includeLegacy)
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            string dataPath = directory.CreateSubdirectory("eglv2").FullName;
+            string manifests = directory.CreateSubdirectory("Manifests").FullName;
+            string installPath = directory.CreateSubdirectory("Spiel").FullName;
+            File.WriteAllBytes(Path.Combine(installPath, "Spiel.exe"), []);
+            if (includeLegacy)
+            {
+                File.WriteAllText(Path.Combine(manifests, "overlap.item"),
+                    """{"DisplayName":"Alter Name","AppName":"ARTIFACT"}""");
+                File.WriteAllText(Path.Combine(manifests, "old.item"),
+                    """{"DisplayName":"Altes Spiel","AppName":"old"}""");
+                File.WriteAllText(Path.Combine(manifests, "removed.item"),
+                    """{"DisplayName":"Entferntes Spiel","AppName":"removed"}""");
+            }
+
+            string Entry(string artifactId, bool complete, string appNamespace) => JsonSerializer.Serialize(new
+            {
+                installationId = artifactId,
+                complete,
+                dir = installPath,
+                platform = "Windows",
+                @namespace = appNamespace,
+                itemId = "item",
+                artifactId,
+                launchExecutable = "Spiel.exe"
+            });
+
+            File.WriteAllLines(Path.Combine(dataPath, "installations.jsonl"),
+                ["""{"version":1,"entries":8}""", Entry("artifact", true, "store"),
+                    Entry("artifact", true, "store"), Entry("incomplete", false, "store"),
+                    Entry("UE_5.8", true, "ue"), Entry("removed", true, "store"),
+                    """{"installationId":"removed","deleted":true}""", Entry("removed", false, "store"),
+                    Entry("artifact", false, "store")]);
+            string catalog = Directory.CreateDirectory(Path.Combine(dataPath, "cache", "prod")).FullName;
+            File.WriteAllText(Path.Combine(catalog, "catalog-cache.json"),
+                """{"items":{"item":{"item":{"title":"Neuer Titel"}}}}""");
+
+            var games = await new EpicScanner([manifests], dataPath).ScanAsync();
+
+            Assert.Equal(includeLegacy ? ["epic:artifact", "epic:old"] : new[] { "epic:artifact" },
+                games.Select(game => game.Id));
+            Assert.Equal("Neuer Titel", games[0].Name);
+            Assert.Equal(installPath, games[0].InstallDirectory);
         }
         finally
         {
