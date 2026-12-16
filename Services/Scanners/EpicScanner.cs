@@ -15,11 +15,19 @@ namespace GameLauncher.Services.Scanners
     public class EpicScanner : IPlatformScanner
     {
         private readonly List<string> _libraryPaths;
+        private readonly string? _launcherDataPath;
 
         public string PlatformName => Constants.Platforms.Epic;
 
         public EpicScanner(List<string> libraryPaths)
+            : this(libraryPaths, Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2"))
         {
+        }
+
+        internal EpicScanner(List<string> libraryPaths, string? launcherDataPath)
+        {
+            _launcherDataPath = launcherDataPath;
             // Wenn keine Pfade konfiguriert sind, automatisch erkennen
             if (libraryPaths == null || libraryPaths.Count == 0)
             {
@@ -223,7 +231,15 @@ namespace GameLauncher.Services.Scanners
                 }
             }
 
-            return (games, hasDirectoryErrors);
+            if (_launcherDataPath != null)
+            {
+                var (currentGames, removedGameIds, hasReadErrors) = EpicInstallationList.Scan(_launcherDataPath, ct);
+                games.RemoveAll(game => removedGameIds.Contains(game.Id));
+                games.InsertRange(0, currentGames);
+                hasDirectoryErrors |= hasReadErrors;
+            }
+
+            return (games.DistinctBy(game => game.Id, StringComparer.OrdinalIgnoreCase).ToList(), hasDirectoryErrors);
         }
     }
 }
