@@ -40,7 +40,7 @@ namespace GameLauncher.Services
 
                 // Diese Spielobjekte sind noch nicht in der Oberfläche eingebunden.
                 var lookup = GameLookups.GetValue(game, _ => new MatchLookup());
-                Match? match = await lookup.ReadAsync(GetMatchPath(cacheDirectory, game, hasApiKey), ct);
+                Match? match = await lookup.ReadForGameAsync(cacheDirectory, game, hasApiKey, ct);
                 if (match?.Url is { } url && !HasOverride(game, config))
                 {
                     game.AutomaticImageUrl = url;
@@ -63,7 +63,6 @@ namespace GameLauncher.Services
             {
                 string originalImage = game.ImageUrl;
                 string name = game.Name;
-                string cachePath = GetMatchPath(cacheDirectory, game, !string.IsNullOrWhiteSpace(apiKey));
                 var lookup = GameLookups.GetValue(game, _ => new MatchLookup());
                 await lookup.Gate.WaitAsync(ct);
                 try
@@ -73,7 +72,7 @@ namespace GameLauncher.Services
                         return;
                     }
 
-                    Match? match = await lookup.ReadAsync(cachePath, ct);
+                    Match? match = await lookup.ReadForGameAsync(cacheDirectory, game, !string.IsNullOrWhiteSpace(apiKey), ct);
                     if (!CanApply())
                     {
                         return;
@@ -145,10 +144,9 @@ namespace GameLauncher.Services
         private static string GetMatchDirectory() =>
             Path.Combine(AppPaths.GetRemoteArtworkCacheDirectory(), "Matches");
 
-        private static string GetMatchPath(string directory, Game game, bool hasApiKey)
+        private static string GetMatchPath(string directory, string lookupKey)
         {
-            string key = Convert.ToHexString(SHA256.HashData(
-                Encoding.UTF8.GetBytes($"store-artwork\n{game.Id}\n{game.Name}\n{game.ArtworkTitleAlias}\n{game.StoreBannerUrl}\n{hasApiKey}")));
+            string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(lookupKey)));
             return Path.Combine(directory, key + ".json");
         }
 
@@ -183,11 +181,25 @@ namespace GameLauncher.Services
             private string? _path;
             private Match? _match;
 
-            public async Task<Match?> ReadAsync(string path, CancellationToken ct)
+            internal Task<Match?> ReadForGameAsync(string directory, Game game, bool hasApiKey, CancellationToken ct)
+            {
+                string path = GetMatchPath(directory,
+                    $"store-artwork\n{game.Id}\n{game.Name}\n{game.ArtworkTitleAlias}\n{game.StoreBannerUrl}\n{hasApiKey}");
+                string legacyPath = GetMatchPath(directory, $"{game.Id}\n{game.Name}\n{hasApiKey}");
+                return ReadAsync(path, ct, legacyPath);
+            }
+
+            public async Task<Match?> ReadAsync(string path, CancellationToken ct, string? legacyPath = null)
             {
                 if (_path != path)
                 {
                     _match = await ReadMatchAsync(path, ct);
+                    if (_match == null && legacyPath != null &&
+                        await ReadMatchAsync(legacyPath, ct) is { Url: not null } legacy)
+                    {
+                        // Das vorhandene Banner bleibt sichtbar, während die neue Suche es erneut prüft.
+                        _match = legacy with { CheckedAtUtc = DateTime.MinValue };
+                    }
                     _path = path;
                 }
 

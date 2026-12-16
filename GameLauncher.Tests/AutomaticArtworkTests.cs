@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using GameLauncher.Models;
 using GameLauncher.Services;
 
@@ -5,6 +7,41 @@ namespace GameLauncher.Tests;
 
 public sealed class AutomaticArtworkTests
 {
+    [Theory]
+    [InlineData(true, "https://example.test/updated.png")]
+    [InlineData(true, null)]
+    [InlineData(false, "https://example.test/updated.png")]
+    public async Task UpgradeUsesExistingBannerUntilNewSearchWritesItsResult(bool hadBanner, string? newBanner)
+    {
+        var root = Directory.CreateTempSubdirectory("launcher-cover-upgrade-");
+        try
+        {
+            var game = new Game { Id = "ea_1011164", Name = "Die Sims 4", ArtworkTitleAlias = "The Sims 4" };
+            const string oldBanner = "https://example.test/old.png";
+            string oldHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("ea_1011164\nDie Sims 4\nTrue")));
+            string oldPath = Path.Combine(root.FullName, oldHash + ".json");
+            string oldEntry = System.Text.Json.JsonSerializer.Serialize(
+                new AutomaticArtworkService.Match(hadBanner ? oldBanner : null, DateTime.UtcNow));
+            await File.WriteAllTextAsync(oldPath, oldEntry);
+
+            var lookup = new AutomaticArtworkService.MatchLookup();
+            var fallback = await lookup.ReadForGameAsync(root.FullName, game, hasApiKey: true, default);
+            Assert.Equal(hadBanner ? new AutomaticArtworkService.Match(oldBanner, DateTime.MinValue) : null, fallback);
+            Assert.Single(root.GetFiles());
+
+            var updated = new AutomaticArtworkService.Match(newBanner, DateTime.UtcNow);
+            await lookup.SaveAsync(updated, default);
+
+            Assert.Equal(updated, await new AutomaticArtworkService.MatchLookup()
+                .ReadForGameAsync(root.FullName, game, hasApiKey: true, default));
+            Assert.Equal(oldEntry, await File.ReadAllTextAsync(oldPath));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
