@@ -25,12 +25,17 @@ namespace GameLauncher.Services.Scanners
 
         internal sealed record UninstallEntry(string Uid, string DisplayName, string InstallLocation, string DisplayIcon);
 
+        internal static List<string> GetAutoDetectedPaths() =>
+            ScannerPathUtility.NormalizeDistinct(ReadUninstallEntries(CancellationToken.None)
+                .Where(IsInstalledGame)
+                .Select(entry => entry.InstallLocation));
+
         public Task<List<Game>> ScanAsync(CancellationToken ct = default)
         {
             return Task.Run(() => Scan(ct), ct);
         }
 
-        private List<Game> Scan(CancellationToken ct)
+        private static List<UninstallEntry> ReadUninstallEntries(CancellationToken ct)
         {
             var entries = new List<UninstallEntry>();
 
@@ -51,6 +56,15 @@ namespace GameLauncher.Services.Scanners
                     appKey.GetValue("DisplayIcon") as string ?? ""));
             });
 
+            return entries;
+        }
+
+        private static bool IsInstalledGame(UninstallEntry entry) =>
+            entry.Uid != ClientUid && Directory.Exists(entry.InstallLocation);
+
+        private List<Game> Scan(CancellationToken ct)
+        {
+            var entries = ReadUninstallEntries(ct);
             var games = new List<Game>();
 
             // Gestartet wird über den Client; ohne ihn hätten die Spiele
@@ -71,7 +85,7 @@ namespace GameLauncher.Services.Scanners
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (entry.Uid == ClientUid || !Directory.Exists(entry.InstallLocation))
+                if (!IsInstalledGame(entry))
                 {
                     continue;
                 }
