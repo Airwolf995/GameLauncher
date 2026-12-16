@@ -1,7 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using GameLauncher.Core;
 using GameLauncher.Models;
 using GameLauncher.Services.GameManagement;
 using GameLauncher.Services.Localization;
@@ -11,7 +13,7 @@ namespace GameLauncher.Services.MainWindow
 {
     internal sealed class MainWindowStartupCoordinator
     {
-        private static readonly TimeSpan MetadataDelay = TimeSpan.FromMilliseconds(1200);
+        private static readonly TimeSpan SteamMetadataDelay = TimeSpan.FromMilliseconds(1200);
 
         private readonly GameManager _gameManager;
         private readonly MainViewModel _viewModel;
@@ -54,7 +56,7 @@ namespace GameLauncher.Services.MainWindow
                 }
 
                 Logger.Log("MainWindow loaded and ready.");
-                _ = RefreshMetadataDeferredAsync();
+                _ = RefreshMetadataAfterRenderAsync(window);
             }
             catch (Exception ex)
             {
@@ -92,12 +94,13 @@ namespace GameLauncher.Services.MainWindow
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
         }
 
-        private async Task RefreshMetadataDeferredAsync()
+        private async Task RefreshMetadataAfterRenderAsync(global::GameLauncher.MainWindow window)
         {
             try
             {
-                await Task.Delay(MetadataDelay);
-                await Task.WhenAll(_viewModel.RefreshSteamMetadataAsync(), _viewModel.RefreshAutomaticArtworkAsync());
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                await Task.WhenAll(_viewModel.RefreshAutomaticArtworkAsync(GetRealizedGames(window)),
+                    RefreshSteamMetadataDeferredAsync());
             }
             catch (OperationCanceledException)
             {
@@ -106,6 +109,33 @@ namespace GameLauncher.Services.MainWindow
             {
                 Logger.Error("Metadaten konnten nach dem Start nicht aktualisiert werden", ex);
             }
+        }
+
+        private async Task RefreshSteamMetadataDeferredAsync()
+        {
+            await Task.Delay(SteamMetadataDelay);
+            await _viewModel.RefreshSteamMetadataAsync();
+        }
+
+        private static HashSet<Game> GetRealizedGames(global::GameLauncher.MainWindow window)
+        {
+            var games = new HashSet<Game>();
+            var list = window.GameListControl;
+            var range = RealizedItemRange.For(list);
+            for (int index = range.FirstIndex; index < range.LastIndexExclusive; index++)
+            {
+                switch (list.Items[index])
+                {
+                    case GameRow row:
+                        games.UnionWith(row.Games);
+                        break;
+                    case Game game:
+                        games.Add(game);
+                        break;
+                }
+            }
+
+            return games;
         }
     }
 }

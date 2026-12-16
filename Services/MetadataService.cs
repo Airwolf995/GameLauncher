@@ -301,48 +301,106 @@ namespace GameLauncher.Services
             return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync(ct) : null;
         }
 
-        internal async Task<string?> FindAutomaticBannerAsync(string gameName, CancellationToken ct)
+        internal async Task<string?> FindAutomaticBannerAsync(Game game, CancellationToken ct)
         {
+            if (game.StoreBannerUrl is { } storeBanner)
+            {
+                try
+                {
+                    if (await IsUsableBannerAsync(storeBanner, ct))
+                        return storeBanner;
+                }
+                catch (HttpRequestException ex)
+                {
+                    Logger.Error($"Store-Banner für {game.Name} konnte nicht geladen werden", ex);
+                }
+            }
+
+            var (gridPath, titles) = GetAutomaticArtworkLookup(game);
             if (!string.IsNullOrWhiteSpace(_apiKey))
             {
                 try
                 {
-                    string? search = await GetSteamGridDbJsonAsync(
-                        $"https://www.steamgriddb.com/api/v2/search/autocomplete/{Uri.EscapeDataString(gameName)}", ct);
-                    if (search != null && FindUniqueExactAppId(search, "data", gameName) is int gridId)
+                    if (gridPath != null && await FindUsableGridAsync(gridPath, ct) is { } byId)
+                        return byId;
+
+                    foreach (string title in titles)
                     {
-                        string? grids = await GetSteamGridDbJsonAsync(
-                            $"https://www.steamgriddb.com/api/v2/grids/game/{gridId}?dimensions=460x215,920x430&nsfw=false&humor=false", ct);
-                        if (grids != null)
+                        string? search = await GetSteamGridDbJsonAsync(
+                            $"https://www.steamgriddb.com/api/v2/search/autocomplete/{Uri.EscapeDataString(title)}", ct);
+                        if (search != null && FindUniqueExactAppId(search, "data", title) is int id &&
+                            await FindUsableGridAsync($"game/{id}", ct) is { } byTitle)
                         {
-                            foreach (var candidate in ParseSteamGridDbGrids(grids))
-                            {
-                                if (await IsUsableBannerAsync(candidate.ImageUrl, ct))
-                                {
-                                    return candidate.ImageUrl;
-                                }
-                            }
+                            return byTitle;
                         }
                     }
                 }
                 catch (Exception ex) when (ex is HttpRequestException or JsonException ||
                                           ex is OperationCanceledException && !ct.IsCancellationRequested)
                 {
-                    Logger.Error($"SteamGridDB konnte kein automatisches Banner für {gameName} liefern", ex);
+                    Logger.Error($"SteamGridDB konnte kein automatisches Banner für {game.Name} liefern", ex);
                 }
             }
 
-            string steamSearch = await _httpClient.GetStringAsync(BuildSteamStoreSearchUrl(gameName), ct);
-            if (FindUniqueExactAppId(steamSearch, "items", gameName) is int appId)
+            foreach (string title in titles)
             {
-                string url = BuildSteamHeaderImageUrl(appId);
-                if (await IsUsableBannerAsync(url, ct))
+                string steamSearch = await _httpClient.GetStringAsync(BuildSteamStoreSearchUrl(title), ct);
+                if (FindUniqueExactAppId(steamSearch, "items", title) is int appId)
                 {
-                    return url;
+                    string url = BuildSteamHeaderImageUrl(appId);
+                    if (await IsUsableBannerAsync(url, ct))
+                        return url;
                 }
             }
 
             return null;
+        }
+
+        private async Task<string?> FindUsableGridAsync(string gridPath, CancellationToken ct)
+        {
+            string? json = await GetSteamGridDbJsonAsync(
+                $"https://www.steamgriddb.com/api/v2/grids/{gridPath}?dimensions=460x215,920x430&nsfw=false&humor=false", ct);
+            if (json == null)
+                return null;
+
+            foreach (var candidate in ParseSteamGridDbGrids(json))
+            {
+                if (await IsUsableBannerAsync(candidate.ImageUrl, ct))
+                    return candidate.ImageUrl;
+            }
+
+            return null;
+        }
+
+        internal static (string? GridPath, string[] Titles) GetAutomaticArtworkLookup(Game game)
+        {
+            // Für Xbox-Pakete stellt SteamGridDB keine direkte Plattformabfrage bereit.
+            if (game.Platform == Constants.Platforms.Xbox)
+            {
+                if (game.Name.Equals("Minecraft for Windows", StringComparison.OrdinalIgnoreCase))
+                    return ("game/5269174", ["Minecraft: Bedrock Edition", game.Name]);
+                if (game.Name.Equals("SnowRunner - Windows10", StringComparison.OrdinalIgnoreCase))
+                    return (null, ["SnowRunner", game.Name]);
+            }
+
+            var (platform, prefix) = game.Platform switch
+            {
+                Constants.Platforms.EAApp => ("origin", "ea_"),
+                Constants.Platforms.Epic => ("egs", "epic:"),
+                Constants.Platforms.UbisoftConnect => ("uplay", "ubi_"),
+                Constants.Platforms.BattleNet => ("bnet", "bnet_"),
+                _ => ("", "")
+            };
+            string? gridPath = !game.IsManual && platform.Length > 0 &&
+                game.Id.StartsWith(prefix, StringComparison.Ordinal) && game.Id.Length > prefix.Length
+                ? $"{platform}/{Uri.EscapeDataString(game.Id[prefix.Length..])}"
+                : null;
+            string? alias = game.ArtworkTitleAlias;
+            string[] titles = !string.IsNullOrWhiteSpace(alias) &&
+                !string.Equals(NormalizeArtworkTitle(alias), NormalizeArtworkTitle(game.Name), StringComparison.OrdinalIgnoreCase)
+                ? [alias, game.Name]
+                : [game.Name];
+            return (gridPath, titles);
         }
 
         private static async Task<bool> IsUsableBannerAsync(string url, CancellationToken ct)

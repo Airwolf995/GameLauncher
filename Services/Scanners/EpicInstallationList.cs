@@ -57,7 +57,7 @@ internal static class EpicInstallationList
                 }
             }
 
-            var titles = ReadTitles(dataPath);
+            var catalog = ReadCatalog(dataPath);
             foreach (var entry in installations.Values)
             {
                 ct.ThrowIfCancellationRequested();
@@ -81,10 +81,12 @@ internal static class EpicInstallationList
                     continue;
 
                 string launchId = Uri.EscapeDataString($"{appNamespace}:{itemId}:{artifactId}");
+                var storeItem = catalog.GetValueOrDefault(itemId);
                 games.Add(new Game
                 {
                     Id = $"epic:{artifactId}",
-                    Name = titles.GetValueOrDefault(itemId) ?? Path.GetFileNameWithoutExtension(executable),
+                    Name = storeItem.Title ?? Path.GetFileNameWithoutExtension(executable),
+                    StoreBannerUrl = storeItem.Banner,
                     Platform = Constants.Platforms.Epic,
                     Source = "Epic Library",
                     Path = $"com.epicgames.launcher://apps/{launchId}?action=launch&silent=true",
@@ -107,9 +109,9 @@ internal static class EpicInstallationList
         return (games, removedGameIds, hasReadErrors);
     }
 
-    private static Dictionary<string, string> ReadTitles(string dataPath)
+    private static Dictionary<string, (string? Title, string? Banner)> ReadCatalog(string dataPath)
     {
-        var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var catalog = new Dictionary<string, (string?, string?)>(StringComparer.OrdinalIgnoreCase);
         string catalogPath = Path.Combine(dataPath, "cache", "prod", "catalog-cache.json");
         try
         {
@@ -121,9 +123,8 @@ internal static class EpicInstallationList
                 foreach (var entry in items.EnumerateObject())
                 {
                     if (entry.Value.ValueKind == JsonValueKind.Object &&
-                        entry.Value.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object &&
-                        ReadString(item, "title") is { Length: > 0 } title)
-                        titles[entry.Name] = title;
+                        entry.Value.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object)
+                        catalog[entry.Name] = (ReadString(item, "title"), ReadBanner(item));
                 }
             }
         }
@@ -136,7 +137,22 @@ internal static class EpicInstallationList
             Logger.Error("Lokaler Epic-Spielekatalog konnte nicht gelesen werden", ex);
         }
 
-        return titles;
+        return catalog;
+    }
+
+    private static string? ReadBanner(JsonElement item)
+    {
+        if (!item.TryGetProperty("keyImages", out var images) || images.ValueKind != JsonValueKind.Array)
+            return null;
+
+        foreach (var image in images.EnumerateArray())
+        {
+            if (image.ValueKind == JsonValueKind.Object && ReadString(image, "type") == "DieselGameBox" &&
+                ReadString(image, "url") is { Length: > 0 } url)
+                return url;
+        }
+
+        return null;
     }
 
     private static string? ReadString(JsonElement entry, string name) =>

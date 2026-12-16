@@ -233,7 +233,7 @@ namespace GameLauncher.ViewModels
             }
         }
 
-        internal async Task RefreshAutomaticArtworkAsync()
+        internal async Task RefreshAutomaticArtworkAsync(IReadOnlySet<Game>? priorityGames = null)
         {
             if (_disposed) return;
             _artworkRefreshCts?.Cancel();
@@ -241,7 +241,10 @@ namespace GameLauncher.ViewModels
             _artworkRefreshCts = refreshCts;
             try
             {
-                await AutomaticArtworkService.RefreshAsync(_games.ToArray(), _gameManager.ConfigService, refreshCts.Token);
+                var games = priorityGames is { Count: > 0 }
+                    ? _games.OrderByDescending(priorityGames.Contains).ToArray()
+                    : _games.ToArray();
+                await AutomaticArtworkService.RefreshAsync(games, _gameManager.ConfigService, refreshCts.Token);
             }
             catch (OperationCanceledException) when (refreshCts.IsCancellationRequested)
             {

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using GameLauncher.Models;
 using GameLauncher.Services;
 
@@ -5,6 +7,41 @@ namespace GameLauncher.Tests;
 
 public sealed class AutomaticArtworkTests
 {
+    [Theory]
+    [InlineData(true, "https://example.test/updated.png")]
+    [InlineData(true, null)]
+    [InlineData(false, "https://example.test/updated.png")]
+    public async Task UpgradeUsesExistingBannerUntilNewSearchWritesItsResult(bool hadBanner, string? newBanner)
+    {
+        var root = Directory.CreateTempSubdirectory("launcher-cover-upgrade-");
+        try
+        {
+            var game = new Game { Id = "ea_1011164", Name = "Die Sims 4", ArtworkTitleAlias = "The Sims 4" };
+            const string oldBanner = "https://example.test/old.png";
+            string oldHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("ea_1011164\nDie Sims 4\nTrue")));
+            string oldPath = Path.Combine(root.FullName, oldHash + ".json");
+            string oldEntry = System.Text.Json.JsonSerializer.Serialize(
+                new AutomaticArtworkService.Match(hadBanner ? oldBanner : null, DateTime.UtcNow));
+            await File.WriteAllTextAsync(oldPath, oldEntry);
+
+            var lookup = new AutomaticArtworkService.MatchLookup();
+            var fallback = await lookup.ReadForGameAsync(root.FullName, game, hasApiKey: true, default);
+            Assert.Equal(hadBanner ? new AutomaticArtworkService.Match(oldBanner, DateTime.MinValue) : null, fallback);
+            Assert.Single(root.GetFiles());
+
+            var updated = new AutomaticArtworkService.Match(newBanner, DateTime.UtcNow);
+            await lookup.SaveAsync(updated, default);
+
+            Assert.Equal(updated, await new AutomaticArtworkService.MatchLookup()
+                .ReadForGameAsync(root.FullName, game, hasApiKey: true, default));
+            Assert.Equal(oldEntry, await File.ReadAllTextAsync(oldPath));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -72,6 +109,27 @@ public sealed class AutomaticArtworkTests
         Assert.Equal(11, MetadataService.FindUniqueExactAppId(results, "items", "Call of Duty Black Ops Cold War"));
         Assert.Equal(22, MetadataService.FindUniqueExactAppId(results, "items", "Call of Duty Black Ops Cold War - Deluxe Edition"));
         Assert.Null(MetadataService.FindUniqueExactAppId(results, "items", "Call of Duty Black Ops"));
+    }
+
+    [Theory]
+    [InlineData(Constants.Platforms.Xbox, "xbox_123", "Minecraft for Windows", null, "game/5269174", "Minecraft: Bedrock Edition")]
+    [InlineData(Constants.Platforms.Xbox, "xbox_456", "Minecraft: Java Edition", null, null, "Minecraft: Java Edition")]
+    [InlineData(Constants.Platforms.Xbox, "xbox_789", "SnowRunner - Windows10", null, null, "SnowRunner")]
+    [InlineData(Constants.Platforms.EAApp, "ea_1011164", "Die Sims 4", "The Sims 4", "origin/1011164", "The Sims 4")]
+    [InlineData(Constants.Platforms.Epic, "epic:TestArtifact", "Testspiel", null, "egs/TestArtifact", "Testspiel")]
+    [InlineData(Constants.Platforms.UbisoftConnect, "ubi_16232", "Anno 1404", null, "uplay/16232", "Anno 1404")]
+    [InlineData(Constants.Platforms.BattleNet, "bnet_zeus", "Black Ops Cold War", null, "bnet/zeus", "Black Ops Cold War")]
+    [InlineData(Constants.Platforms.GOG, "gog_123", "Frostpunk", null, null, "Frostpunk")]
+    public void AutomaticLookupUsesSupportedIdsAndKeepsEditionsDistinct(
+        string platform, string id, string name, string? alias, string? expectedPath, string expectedTitle)
+    {
+        var (gridPath, titles) = MetadataService.GetAutomaticArtworkLookup(new Game
+        {
+            Platform = platform, Id = id, Name = name, ArtworkTitleAlias = alias
+        });
+
+        Assert.Equal(expectedPath, gridPath);
+        Assert.Equal(expectedTitle, titles[0]);
     }
 
     [Fact]
