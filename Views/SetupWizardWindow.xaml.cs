@@ -89,8 +89,7 @@ namespace GameLauncher
                     var lines = _detectedLibraries.Select(library => library.Count > 0
                         ? _localization.Format("Wizard.DetectionFound", library.Platform, library.Count)
                         : _localization.Format("Wizard.DetectionNotFound", library.Platform));
-                    LibraryDetectionStatusText.Text = string.Join(Environment.NewLine,
-                        lines.Append(_localization.Get("Wizard.BattleNetScan")));
+                    LibraryDetectionStatusText.Text = string.Join(Environment.NewLine, lines);
                 }
             }
         }
@@ -174,10 +173,12 @@ namespace GameLauncher
                 {
                     Steam = GetConfiguredOrDetectedPaths(configuredPaths.Steam, SteamScanner.GetAutoDetectedPaths),
                     Epic = GetConfiguredOrDetectedPaths(configuredPaths.Epic, EpicScanner.GetAutoDetectedPaths),
+                    EpicInstallationListAvailable = EpicInstallationList.IsAvailable(),
                     Xbox = GetConfiguredOrDetectedPaths(configuredPaths.Xbox, XboxScanner.GetAutoDetectedPaths),
                     Gog = GogScanner.GetAutoDetectedPaths(),
                     Ubisoft = UbisoftScanner.GetAutoDetectedPaths(),
-                    Ea = EaScanner.GetAutoDetectedPaths()
+                    Ea = EaScanner.GetAutoDetectedPaths(),
+                    BattleNet = BattleNetScanner.GetAutoDetectedPaths()
                 });
 
                 WizardSteamPathsBox.Text = Services.PathListFormatter.FormatLines(detectedPaths.Steam);
@@ -187,11 +188,12 @@ namespace GameLauncher
                 _detectedLibraries =
                 [
                     ("Steam", detectedPaths.Steam.Count),
-                    ("Epic Games", detectedPaths.Epic.Count),
+                    (Constants.Platforms.Epic, detectedPaths.Epic.Count + (detectedPaths.EpicInstallationListAvailable ? 1 : 0)),
                     ("Xbox", detectedPaths.Xbox.Count),
                     ("GOG", detectedPaths.Gog.Count),
                     ("Ubisoft", detectedPaths.Ubisoft.Count),
-                    ("EA", detectedPaths.Ea.Count)
+                    ("EA", detectedPaths.Ea.Count),
+                    (Constants.Platforms.BattleNet, detectedPaths.BattleNet.Count)
                 ];
             }
             catch (Exception ex)

@@ -9,12 +9,19 @@ namespace GameLauncher.Services.Scanners;
 
 internal static class EpicInstallationList
 {
+    private const string FileName = "installations.jsonl";
+
+    internal static string DefaultDataPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2");
+
+    internal static bool IsAvailable() => File.Exists(Path.Combine(DefaultDataPath, FileName));
+
     internal static (List<Game> Games, HashSet<string> RemovedGameIds, bool HasReadErrors) Scan(
         string dataPath, CancellationToken ct)
     {
         var games = new List<Game>();
         var removedGameIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string listPath = Path.Combine(dataPath, "installations.jsonl");
+        string listPath = Path.Combine(dataPath, FileName);
         if (!Directory.Exists(dataPath))
             return (games, removedGameIds, false);
 

@@ -20,8 +20,7 @@ namespace GameLauncher.Services.Scanners
         public string PlatformName => Constants.Platforms.Epic;
 
         public EpicScanner(List<string> libraryPaths)
-            : this(libraryPaths, Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "com.epicgames.eglv2"))
+            : this(libraryPaths, EpicInstallationList.DefaultDataPath)
         {
         }
 
