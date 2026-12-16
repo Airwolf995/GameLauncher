@@ -195,6 +195,17 @@ namespace GameLauncher.Services.Scanners
                                     continue;
                                 }
 
+                                string fullInstallPath = "";
+                                if (!string.IsNullOrEmpty(installDir))
+                                {
+                                    fullInstallPath = Path.Combine(libPath, "common", installDir);
+                                    if (!Directory.Exists(fullInstallPath))
+                                    {
+                                        Logger.Log($"Steam-Manifest übersprungen, Installationsordner fehlt: {name} ({appid})");
+                                        continue;
+                                    }
+                                }
+
                                 string imageUrl = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg";
 
                                 // Check local cache
@@ -205,12 +216,6 @@ namespace GameLauncher.Services.Scanners
                                     {
                                         imageUrl = localCache;
                                     }
-                                }
-
-                                string fullInstallPath = "";
-                                if (!string.IsNullOrEmpty(installDir))
-                                {
-                                    fullInstallPath = Path.Combine(libPath, "common", installDir);
                                 }
 
                                 games.Add(new Game

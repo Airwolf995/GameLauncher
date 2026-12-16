@@ -4,6 +4,42 @@ namespace GameLauncher.Tests;
 
 public sealed class SteamScannerTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ScanAsync_ZeigtSpielMitVorhandenemInstallationsordner(bool installDirectoryExists)
+    {
+        var library = Directory.CreateTempSubdirectory("steam-scanner-");
+        try
+        {
+            const string appId = "87654321";
+            const string installDirectory = "Testspiel";
+            await File.WriteAllTextAsync(Path.Combine(library.FullName, $"appmanifest_{appId}.acf"), $$"""
+                "AppState"
+                {
+                    "appid" "{{appId}}"
+                    "name" "Testspiel"
+                    "StateFlags" "4"
+                    "installdir" "{{installDirectory}}"
+                }
+                """);
+
+            if (installDirectoryExists)
+                Directory.CreateDirectory(Path.Combine(library.FullName, "common", installDirectory));
+
+            var games = await new SteamScanner([library.FullName]).ScanAsync();
+
+            if (installDirectoryExists)
+                Assert.Equal($"steam:{appId}", Assert.Single(games).Id);
+            else
+                Assert.Empty(games);
+        }
+        finally
+        {
+            library.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void TryReadManifestValue_LiestMaskierteAnführungszeichenVollständig()
     {
