@@ -408,6 +408,32 @@ namespace GameLauncher.Tests
         }
 
         [Fact]
+        public async Task SetGameImage_HinterlaesstKeinCoverFuerGeloeschtesSpiel()
+        {
+            var tempRoot = CreateTempRoot();
+            var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
+            var source = Path.Combine(tempRoot, "cover.png");
+
+            try
+            {
+                Directory.CreateDirectory(tempRoot);
+                File.WriteAllText(source, "Cover");
+                using var manager = new GameManager(configPath);
+                var game = manager.AddManualGame("Covertest", "https://example.invalid", notifyUI: false);
+                manager.RemoveManualGame(game, notifyUI: false);
+
+                Assert.False(await manager.SetGameImageAsync(game, source, notifyUI: false));
+                Assert.Empty(manager.Config.ManualGames);
+                Assert.DoesNotContain(game.Id, manager.Config.ImageOverrides.Keys);
+                Assert.False(File.Exists(Path.Combine(tempRoot, "images", game.Id + ".png")));
+            }
+            finally
+            {
+                CleanupTempRoot(tempRoot);
+            }
+        }
+
+        [Fact]
         public async Task SetGameImage_EigeneDateiBleibtErhalten()
         {
             var tempRoot = CreateTempRoot();
