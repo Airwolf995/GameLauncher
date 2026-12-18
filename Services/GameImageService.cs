@@ -40,8 +40,7 @@ namespace GameLauncher.Services
                     GameImageBitmapCache.Invalidate(destination);
                 }
 
-                ApplyImage(game, destination);
-                return true;
+                return ApplyImage(game, destination);
             }
             catch (Exception ex)
             {
@@ -50,22 +49,36 @@ namespace GameLauncher.Services
             }
         }
 
-        private void ApplyImage(Game game, string imagePath)
+        private bool ApplyImage(Game game, string imagePath)
         {
             string oldImageUrl = game.ImageUrl;
-            GameImageBitmapCache.Invalidate(oldImageUrl);
+            bool applied = false;
 
             // Spiel und Override bilden einen gemeinsamen persistierten Zustand.
             _configService.UpdateConfig(config =>
             {
-                game.ImageUrl = imagePath;
                 var storedGame = config.ManualGames.FirstOrDefault(candidate => candidate.Id == game.Id);
+                if (game.IsManual && storedGame == null)
+                {
+                    return;
+                }
+
+                game.ImageUrl = imagePath;
                 if (storedGame != null)
                 {
                     storedGame.ImageUrl = imagePath;
                 }
                 config.ImageOverrides[game.Id] = imagePath;
+                applied = true;
             });
+
+            if (!applied)
+            {
+                CleanupImageIfUnused(game.Id, imagePath);
+                return false;
+            }
+
+            GameImageBitmapCache.Invalidate(oldImageUrl);
             _configService.SaveConfig();
 
             Logger.Log($"Set custom image for '{game.Name}': {imagePath}");
@@ -77,6 +90,7 @@ namespace GameLauncher.Services
             {
                 CleanupImageIfUnused(game.Id, oldImageUrl);
             }
+            return true;
         }
 
         private static bool IsSameFile(string first, string second) =>

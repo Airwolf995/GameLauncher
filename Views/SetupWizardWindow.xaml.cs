@@ -163,6 +163,8 @@ namespace GameLauncher
                 Xbox: config.XboxLibraryPaths.ToList()));
 
             LibraryDetectionStatusText.Text = _localization.Get("Wizard.LibrarySearchInProgress");
+            LibraryDetectionStatusText.Visibility = Visibility.Visible;
+            LibraryDetectionError.Visibility = Visibility.Collapsed;
             LibraryPathEditor.Visibility = Visibility.Collapsed;
             BtnNext.IsEnabled = false;
             BtnBack.IsEnabled = false;
@@ -202,7 +204,8 @@ namespace GameLauncher
                 WizardSteamPathsBox.Text = Services.PathListFormatter.FormatLines(configuredPaths.Steam);
                 WizardEpicPathsBox.Text = Services.PathListFormatter.FormatLines(configuredPaths.Epic);
                 WizardXboxPathsBox.Text = Services.PathListFormatter.FormatLines(configuredPaths.Xbox);
-                LibraryDetectionStatusText.Text = _localization.Get("Wizard.LibrarySearchFailed");
+                LibraryDetectionStatusText.Visibility = Visibility.Collapsed;
+                LibraryDetectionError.Visibility = Visibility.Visible;
             }
             finally
             {

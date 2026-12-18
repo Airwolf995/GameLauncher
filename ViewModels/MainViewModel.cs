@@ -352,19 +352,7 @@ namespace GameLauncher.ViewModels
                 else if (game.Platform == Constants.Platforms.BattleNet) battleNet++;
             }
 
-            string summary = _localization.Format("Main.StatusSummary", steam, gog, epic, ubi, ea, xbox, battleNet, manual);
-
-            // Fehlgeschlagene Plattformen benennen, damit eine unvollständige
-            // Bibliothek nicht wie ein normales Ergebnis aussieht.
-            var failedPlatforms = _gameManager.LastScanFailures;
-            if (failedPlatforms.Count > 0)
-            {
-                summary += "  " + _localization.Format(
-                    "Main.StatusScanFailed",
-                    string.Join(", ", failedPlatforms));
-            }
-
-            StatusText = summary;
+            StatusText = _localization.Format("Main.StatusSummary", steam, gog, epic, ubi, ea, xbox, battleNet, manual);
         }
 
         private void PopulateFilterOptions()
