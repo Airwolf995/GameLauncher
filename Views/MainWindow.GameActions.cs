@@ -34,7 +34,9 @@ namespace GameLauncher
                 _viewModel.Games.Add(newGame);
                 
                 await _viewModel.RebuildLibraryViewAsync();
-                ShowStatus(_localization.Get(coverSaved ? "Main.StatusGameAdded" : "Main.StatusCoverDownloadFailed"));
+                ShowStatus(_localization.Get("Main.StatusGameAdded"));
+                if (!coverSaved)
+                    ShowActionError(_localization.Get("Main.GameAddedCoverFailed"));
                 Logger.Log("User added a manual game. Added instantly to list.");
                 
                 // Refresh instantly so the new item (Opacity 0) becomes visible immediately
@@ -239,14 +241,7 @@ namespace GameLauncher
 
                 if (dialog.ShowDialog() == true)
                 {
-                    if (!await _gameManager.SetGameImageAsync(game, dialog.FileName, notifyUI: false))
-                    {
-                        ShowStatus(_localization.Get("Main.StatusCoverDownloadFailed"));
-                        return;
-                    }
-                    await _viewModel.RebuildLibraryViewAsync();
-                    RefreshList(instant: true);
-                    ShowStatus(_localization.Get("Main.StatusImageUpdated"));
+                    await ChangeGameCoverAsync(game, dialog.FileName);
                 }
             }
         }
@@ -265,16 +260,29 @@ namespace GameLauncher
                 return;
             }
 
-            if (!await _gameManager.SetGameImageAsync(game, cover.ImageUrl, notifyUI: false))
+            await ChangeGameCoverAsync(game, cover.ImageUrl);
+        }
+
+        private async Task ChangeGameCoverAsync(Game game, string source)
+        {
+            bool saved = await _gameManager.SetGameImageAsync(game, source, notifyUI: false);
+            if (!IsGameStillRegistered(game))
+                return;
+
+            if (!saved)
             {
-                ShowStatus(_localization.Get("Main.StatusCoverDownloadFailed"));
+                ShowActionError(_localization.Get("Main.StatusCoverDownloadFailed"));
                 return;
             }
 
             await _viewModel.RebuildLibraryViewAsync();
             RefreshList(instant: true);
-            ShowStatus(_localization.Get("Main.StatusImageUpdated"));
+            if (IsGameStillRegistered(game))
+                ShowStatus(_localization.Get("Main.StatusImageUpdated"));
         }
+
+        private bool IsGameStillRegistered(Game game) => !game.IsManual ||
+            _gameManager.ReadConfig(config => config.ManualGames.Any(candidate => candidate.Id == game.Id));
 
         private async void Favorite_Click(object sender, RoutedEventArgs e)
         {
@@ -341,8 +349,13 @@ namespace GameLauncher
             bool coverSaved = string.IsNullOrEmpty(dialog.SelectedCoverSource) ||
                 await _gameManager.SetGameImageAsync(game, dialog.SelectedCoverSource, notifyUI: false);
 
+            if (!IsGameStillRegistered(game))
+                return;
+
             _gameManager.UpdateManualGame(game, dialog.GameName, dialog.GamePath, dialog.GameArgs, dialog.GameWorkingDirectory);
-            ShowStatus(_localization.Get(coverSaved ? "Main.StatusGameUpdated" : "Main.StatusCoverDownloadFailed"));
+            ShowStatus(_localization.Get("Main.StatusGameUpdated"));
+            if (!coverSaved)
+                ShowActionError(_localization.Get("Main.GameUpdatedCoverFailed"));
         }
 
         private async void Delete_Click(object sender, RoutedEventArgs e)
@@ -412,16 +425,13 @@ namespace GameLauncher
             }
             catch (Exception ex)
             {
-                // Logger.Error handled in GameManager
-                if (GameManager.IsMissingFileError(ex))
-                {
-                     ModernMessageWindow.Show(_localization.Format("Main.FileMissingBody", game.Path ?? string.Empty), _localization.Get("Main.FileMissingTitle"), ModernMessageWindow.ModernMessageButton.OK, this);
-                }
+                string message = GameManager.IsMissingFileError(ex)
+                    ? _localization.Format("Main.FileMissingBody", game.Path ?? string.Empty)
+                    : _localization.Format("Main.LaunchErrorBody", game.Name, ex.Message);
+                if (owner != null && owner != this)
+                    ModernMessageWindow.Show(message, _localization.Get("Common.Error"), owner: owner);
                 else
-                {
-                     ModernMessageWindow.Show(_localization.Get("Main.LaunchErrorBody"), _localization.Get("Common.Error"), ModernMessageWindow.ModernMessageButton.OK, this);
-                }
-                ShowStatus(_localization.Get("Main.StatusError"));
+                    ShowActionError(message);
             }
         }
 

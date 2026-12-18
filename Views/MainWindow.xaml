@@ -644,6 +644,29 @@
             </StackPanel>
         </Border>
 
+        <StackPanel Grid.Row="1" Panel.ZIndex="201" MaxWidth="580"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16">
+            <Border x:Name="ScanWarningBanner" Style="{StaticResource NotificationBorder}"
+                    BorderBrush="#FFD180" Visibility="Collapsed" Margin="0,0,0,8">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{loc:Loc Key=Common.Close}"
+                            Click="DismissScanWarning_Click" Margin="8,0,0,0" Padding="8,4"/>
+                    <Button DockPanel.Dock="Right" Content="{loc:Loc Key=Main.ScanWarningDetails}"
+                            Click="ScanDetails_Click" Margin="8,0,0,0" Padding="8,4"/>
+                    <TextBlock x:Name="ScanWarningText" Foreground="#FFE2AA" FontSize="14"
+                               FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <Border x:Name="ActionErrorBanner" Style="{StaticResource NotificationBorder}" Visibility="Collapsed">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{loc:Loc Key=Common.Close}"
+                            Click="DismissActionError_Click" Margin="8,0,0,0" Padding="8,4"/>
+                    <TextBlock x:Name="ActionErrorText" Foreground="#FFD4C8" FontSize="14"
+                               FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+
         <!-- Status Bar -->
         <Border Grid.Row="2" Background="{DynamicResource AccentColor}" Padding="10,5">
             <DockPanel>

@@ -94,6 +94,11 @@
                             <TextBlock Text="{loc:Loc Key=Wizard.Step2}" FontSize="32" FontWeight="Bold" Margin="0,0,0,12"/>
 
                             <TextBlock x:Name="LibraryDetectionStatusText" Text="{loc:Loc Key=Wizard.LibrarySearchInProgress}" Foreground="#CCCCCC" FontSize="14" LineHeight="20" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                            <Border x:Name="LibraryDetectionError" Style="{StaticResource NotificationBorder}"
+                                    Visibility="Collapsed" Margin="0,0,0,12">
+                                <TextBlock Text="{loc:Loc Key=Wizard.LibrarySearchFailed}" Foreground="#FFD4C8"
+                                           FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </Border>
 
                             <Expander x:Name="LibraryPathEditor" Header="{loc:Loc Key=Wizard.EditPaths}"
                                       Foreground="White" Visibility="Collapsed">

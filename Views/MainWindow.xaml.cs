@@ -20,6 +20,7 @@ namespace GameLauncher
     public partial class MainWindow : Window
     {
         private GameManager _gameManager = null!;
+        private int _actionErrorVersion;
         private MainViewModel _viewModel = null!;
         private DataTemplate? _originalCardTemplate; // Store original XAML template
 
@@ -269,6 +270,8 @@ namespace GameLauncher
         private void OnLanguageChanged(object? sender, EventArgs e)
         {
             Title = _localization.Get("AppName");
+            if (ScanWarningBanner.Visibility == Visibility.Visible)
+                ShowScanResult();
         }
 
         /// <summary>
@@ -325,7 +328,7 @@ namespace GameLauncher
             {
                 IsInitialLoading = true;
                 if (!await _viewModel.LoadGamesAsync()) return;
-                ScanDetailsButton.Visibility = Visibility.Visible;
+                ShowScanResult(showSuccessfulDetails: true);
                 RefreshList(instant: false);
             }
             catch (Exception ex)
@@ -341,5 +344,35 @@ namespace GameLauncher
 
         private void ShowStatus(string message, int delayMs = 3000) =>
             _statusMessageService.ShowStatus(message, delayMs);
+
+        internal void ShowScanResult(bool showSuccessfulDetails = false)
+        {
+            var failures = _gameManager.LastScanFailures;
+            ScanWarningText.Text = failures.Count > 0
+                ? _localization.Format("Main.StatusScanFailed", string.Join(", ", failures))
+                : string.Empty;
+            ScanWarningBanner.Visibility = failures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ScanDetailsButton.Visibility = showSuccessfulDetails && failures.Count == 0
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void DismissScanWarning_Click(object sender, RoutedEventArgs e) =>
+            ScanWarningBanner.Visibility = Visibility.Collapsed;
+
+        private async void ShowActionError(string message)
+        {
+            int version = ++_actionErrorVersion;
+            ActionErrorText.Text = message;
+            ActionErrorBanner.Visibility = Visibility.Visible;
+            await Task.Delay(TimeSpan.FromSeconds(8));
+            if (version == _actionErrorVersion)
+                ActionErrorBanner.Visibility = Visibility.Collapsed;
+        }
+
+        private void DismissActionError_Click(object sender, RoutedEventArgs e)
+        {
+            _actionErrorVersion++;
+            ActionErrorBanner.Visibility = Visibility.Collapsed;
+        }
     }
 }

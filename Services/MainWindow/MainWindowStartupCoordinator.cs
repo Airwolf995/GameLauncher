@@ -43,12 +43,14 @@ namespace GameLauncher.Services.MainWindow
                 window.ApplyUiSettings(settings, registerHotkey: false, writeLog: true);
                 window.UpdateCardRowsLayout();
 
-                await _viewModel.LoadGamesAsync(loadMetadataInBackground: false);
+                bool loaded = await _viewModel.LoadGamesAsync(loadMetadataInBackground: false);
 
                 window.InitializeRuntimeServices();
                 window.ApplyUiSettings(settings, registerHotkey: true, writeLog: false);
                 await PrepareInitialLibraryAsync(window);
                 window.IsInitialLoading = false;
+                if (loaded)
+                    window.ShowScanResult();
 
                 if (settings.AutoCheckUpdates)
                 {

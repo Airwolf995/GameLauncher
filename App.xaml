@@ -13,6 +13,13 @@
             <vm:InverseBoolConverter x:Key="InverseBoolConverter"/>
             <vm:EnumLocalizationConverter x:Key="EnumLocalizationConverter"/>
             <vm:TagMatchToVisibilityConverter x:Key="TagMatchToVisibilityConverter"/>
+            <Style x:Key="NotificationBorder" TargetType="Border">
+                <Setter Property="Background" Value="#2D2D30"/>
+                <Setter Property="BorderBrush" Value="#FFAB91"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="6"/>
+                <Setter Property="Padding" Value="12,9"/>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

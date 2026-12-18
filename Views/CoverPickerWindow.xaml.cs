@@ -78,7 +78,8 @@ namespace GameLauncher
             catch (Exception ex)
             {
                 Logger.Error($"Titelbildsuche für {_gameName} fehlgeschlagen", ex);
-                StatusText.Text = _localization.Get("CoverPicker.SearchFailed");
+                StatusText.Visibility = Visibility.Collapsed;
+                SearchError.Visibility = Visibility.Visible;
             }
         }
 
