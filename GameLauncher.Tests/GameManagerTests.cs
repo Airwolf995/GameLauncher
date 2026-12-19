@@ -43,7 +43,7 @@ namespace GameLauncher.Tests
         }
 
         [Fact]
-        public void Constructor_CreatesMissingConfigFileImmediately()
+        public void Constructor_CreatesMissingProfileDatabaseImmediately()
         {
             var tempRoot = Path.Combine(Path.GetTempPath(), "GameLauncherTests", Guid.NewGuid().ToString("N"));
             var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
@@ -54,10 +54,10 @@ namespace GameLauncher.Tests
 
                 var manager = new GameManager(configPath);
 
-                Assert.True(File.Exists(configPath));
+                Assert.True(File.Exists(manager.ConfigService.DatabasePath));
                 Assert.NotNull(manager.Config);
 
-                var json = File.ReadAllText(configPath);
+                var json = new Services.SqliteProfile(manager.ConfigService.DatabasePath).Read();
                 Assert.Contains("\"ui_settings\"", json);
             }
             finally

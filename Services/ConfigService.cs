@@ -17,6 +17,28 @@ namespace GameLauncher.Services
         private const double SaveRetryBackoffFactor = 2;
         private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
         private readonly string _configPath;
+        private readonly SqliteProfile _profile;
+        internal string DatabasePath => Path.ChangeExtension(_configPath, ".db");
+        private string LegacyBackupPath => _configPath + ".vor-sqlite.bak";
+        internal DateTime? LastBackup => _profile.ReadBackupTime();
+
+        internal void MarkBackupWritten()
+        {
+            lock (_saveSync)
+                _profile.WriteBackupTime(DateTime.UtcNow);
+        }
+
+        internal bool IsProfileFile(string path)
+        {
+            string target = Path.GetFullPath(path);
+            foreach (string reserved in new[] { _configPath, LegacyBackupPath, DatabasePath, DatabasePath + "-journal",
+                DatabasePath + "-wal", DatabasePath + "-shm", _configPath + ".last-backup" })
+            {
+                if (string.Equals(target, Path.GetFullPath(reserved), StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
         private readonly object _saveSync = new();
         private readonly object _configSync = new();
         private readonly Func<GameConfig, string> _serializeConfig;
@@ -78,7 +100,8 @@ namespace GameLauncher.Services
             _utcNow = utcNow ?? (() => DateTime.UtcNow);
             _saveDebounceMs = saveDebounceMs ?? Constants.Timings.ConfigSaveDebounceMs;
 
-            _config = LoadConfig();
+            _profile = new SqliteProfile(DatabasePath);
+            _config = OpenProfile();
             
             // Initialize save debounce timer
             _saveTimer = new System.Timers.Timer(_saveDebounceMs);
@@ -86,59 +109,73 @@ namespace GameLauncher.Services
             _saveTimer.Elapsed += (_, _) => FlushPendingSave();
         }
 
-        private GameConfig LoadConfig()
+        private GameConfig OpenProfile()
         {
-            var defaults = new GameConfig
-            {
-                SteamLibraryPaths = new List<string>()
-            };
+            if (File.Exists(DatabasePath))
+                return ParseConfig(_profile.Read(recoverInterruptedWrite: true));
 
-            if (!File.Exists(_configPath))
-            {
-                try
-                {
-                    SaveConfigImmediate(defaults);
-                    return defaults;
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error("Error creating config", ex);
-                    return defaults;
-                }
-            }
+            if (File.Exists(LegacyBackupPath))
+                throw new InvalidDataException(DatabasePath);
 
+            bool hasLegacy = File.Exists(_configPath);
+            GameConfig config;
             try
             {
-                string json = File.ReadAllText(_configPath);
-                var config = JsonSerializer.Deserialize<GameConfig>(json);
-                
-                if (config == null) return defaults;
-
-                // Ensure defaults for all collections to prevent NullReferenceExceptions
-                config.SteamLibraryPaths ??= new List<string>();
-                config.EpicLibraryPaths ??= new List<string>();
-                config.XboxLibraryPaths ??= new List<string>();
-                config.ManualGames ??= new List<Game>();
-                config.Favorites ??= new HashSet<string>();
-                config.LastPlayed ??= new Dictionary<string, DateTime>();
-                config.PlayTime ??= new Dictionary<string, PlayTimeEntry>();
-                config.PlayTimeByDay ??= new Dictionary<string, Dictionary<string, int>>();
-                config.IgnoredProcesses ??= new List<string>();
-                config.UISettings ??= new UISettings();
-                config.HiddenGames ??= new HashSet<string>();
-                config.ImageOverrides ??= new Dictionary<string, string>();
-                config.GameTags ??= new Dictionary<string, List<string>>();
-                NormalizeConfig(config);
-
-                Logger.Log("Configuration loaded successfully.");
-                return config;
+                config = hasLegacy ? ParseConfig(File.ReadAllText(_configPath)) : new GameConfig();
             }
-            catch (Exception ex)
+            catch (JsonException ex)
             {
-                Logger.Error("Error loading config", ex);
-                _canOverwriteConfig = TryBackupInvalidConfig();
-                return defaults;
+                Logger.Error("Altes Launcher-Profil konnte nicht gelesen werden", ex);
+                if (!TryBackupInvalidConfig())
+                    throw;
+                config = new GameConfig();
             }
+
+            string staging = DatabasePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                string legacyMarker = _configPath + ".last-backup";
+                SqliteProfile.Create(staging, JsonSerializer.Serialize(config, _jsonOptions),
+                    File.Exists(legacyMarker) ? File.GetLastWriteTimeUtc(legacyMarker) : null);
+                File.Move(staging, DatabasePath);
+            }
+            finally
+            {
+                File.Delete(staging);
+            }
+
+            if (hasLegacy)
+            {
+                try { File.Move(_configPath, LegacyBackupPath); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Logger.Error("Die alte Konfiguration bleibt als Rückfallsicherung am bisherigen Pfad", ex);
+                }
+            }
+
+            return config;
+        }
+
+        private static GameConfig ParseConfig(string json)
+        {
+            var config = JsonSerializer.Deserialize<GameConfig>(json) ?? throw new JsonException();
+            // Ensure defaults for all collections to prevent NullReferenceExceptions
+            config.SteamLibraryPaths ??= new List<string>();
+            config.EpicLibraryPaths ??= new List<string>();
+            config.XboxLibraryPaths ??= new List<string>();
+            config.ManualGames ??= new List<Game>();
+            config.Favorites ??= new HashSet<string>();
+            config.LastPlayed ??= new Dictionary<string, DateTime>();
+            config.PlayTime ??= new Dictionary<string, PlayTimeEntry>();
+            config.PlayTimeByDay ??= new Dictionary<string, Dictionary<string, int>>();
+            config.IgnoredProcesses ??= new List<string>();
+            config.UISettings ??= new UISettings();
+            config.HiddenGames ??= new HashSet<string>();
+            config.ImageOverrides ??= new Dictionary<string, string>();
+            config.GameTags ??= new Dictionary<string, List<string>>();
+            NormalizeConfig(config);
+
+            return config;
         }
 
         /// <summary>
@@ -259,23 +296,7 @@ namespace GameLauncher.Services
         {
             try
             {
-                string? directory = Path.GetDirectoryName(_configPath);
-                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                string tempPath = _configPath + ".tmp";
-                File.WriteAllText(tempPath, json);
-                
-                if (File.Exists(_configPath))
-                {
-                    File.Move(tempPath, _configPath, overwrite: true);
-                }
-                else
-                {
-                    File.Move(tempPath, _configPath);
-                }
+                _profile.Write(json);
 
                 Logger.Log("Konfiguration wurde atomar gespeichert.");
                 return true;
@@ -384,14 +405,17 @@ namespace GameLauncher.Services
         {
             string configPath = ResolveConfigPath(configPathOverride, ensureDirectory: false);
 
-            if (!File.Exists(configPath))
+            string databasePath = Path.ChangeExtension(configPath, ".db");
+            if (!File.Exists(configPath) && !File.Exists(databasePath))
             {
                 return "en";
             }
 
             try
             {
-                string json = File.ReadAllText(configPath);
+                string json = File.Exists(databasePath)
+                    ? new SqliteProfile(databasePath).Read()
+                    : File.ReadAllText(configPath);
                 var config = JsonSerializer.Deserialize<GameConfig>(json);
                 var languageCode = config?.UISettings?.LanguageCode;
                 return string.Equals(languageCode, "de", StringComparison.OrdinalIgnoreCase) ? "de" : "en";
