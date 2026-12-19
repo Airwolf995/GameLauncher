@@ -75,9 +75,7 @@ namespace GameLauncher.Services.Settings
 
         private readonly ConfigService _configService;
 
-        private string LastBackupPath => _configService.ConfigPath + ".last-backup";
-
-        public DateTime? LastBackup => File.Exists(LastBackupPath) ? File.GetLastWriteTime(LastBackupPath) : null;
+        public DateTime? LastBackup => _configService.LastBackup;
 
         public ConfigTransferService(ConfigService configService)
         {
@@ -105,20 +103,15 @@ namespace GameLauncher.Services.Settings
 
             try
             {
-                string markerPath = Path.GetFullPath(LastBackupPath);
-                if (string.Equals(Path.GetFullPath(targetPath), markerPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    Logger.Log("Sicherung abgelehnt: Das Ziel ist die interne Zeitstempeldatei.");
+                if (_configService.IsProfileFile(targetPath))
                     return ConfigTransferResult.WriteFailed;
-                }
 
-                File.WriteAllText(targetPath, json);
+                WriteExport(targetPath, json);
                 try
                 {
-                    using var marker = File.Open(markerPath, FileMode.OpenOrCreate, FileAccess.Write);
-                    File.SetLastWriteTimeUtc(marker.SafeFileHandle, DateTime.UtcNow);
+                    _configService.MarkBackupWritten();
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                catch (Exception ex)
                 {
                     Logger.Error("Sicherungszeitpunkt konnte nicht gespeichert werden", ex);
                 }
@@ -177,6 +170,21 @@ namespace GameLauncher.Services.Settings
         /// werden die bekannten Felder und ihre Deserialisierbarkeit. Leere Listen
         /// und fehlende optionale Felder bleiben für ältere Sicherungen zulässig.
         /// </summary>
+        private static void WriteExport(string targetPath, string json)
+        {
+            string path = Path.GetFullPath(targetPath);
+            string staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(staging, json);
+                File.Move(staging, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(staging);
+            }
+        }
+
         internal static bool IsConfigFile(string json)
         {
             if (string.IsNullOrWhiteSpace(json))
@@ -187,7 +195,8 @@ namespace GameLauncher.Services.Settings
             try
             {
                 using var document = JsonDocument.Parse(json);
-                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                    document.RootElement.TryGetProperty("format", out _))
                 {
                     return false;
                 }

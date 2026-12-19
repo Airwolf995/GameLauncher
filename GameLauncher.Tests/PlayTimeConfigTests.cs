@@ -14,7 +14,6 @@ namespace GameLauncher.Tests
         {
             var tempRoot = CreateTempRoot();
             var configPath = Path.Combine(tempRoot, "game_launcher_config.json");
-            string blockedPath = configPath + ".tmp";
 
             try
             {
@@ -22,14 +21,14 @@ namespace GameLauncher.Tests
                 service.UpdateConfig(config => config.Favorites.Add("steam:123"));
                 service.SaveConfig();
                 var settings = new GameConfig { UISettings = new UISettings { FontScale = 1.2 } };
-                string original = File.ReadAllText(configPath);
-                Directory.CreateDirectory(blockedPath);
+                string original = new Services.SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read();
+                using var blockedFile = File.Open(service.DatabasePath, FileMode.Open, FileAccess.Read, FileShare.Read);
 
                 Assert.False(service.TrySaveSettings(settings));
                 Assert.Equal(1.0, service.Config.UISettings.FontScale);
-                Assert.Equal(original, File.ReadAllText(configPath));
+                Assert.Equal(original, new Services.SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
 
-                Directory.Delete(blockedPath);
+                blockedFile.Dispose();
                 Assert.True(service.TrySaveSettings(settings));
                 Assert.Equal(1.2, service.Config.UISettings.FontScale);
                 using var reloaded = new Services.ConfigService(configPath);
@@ -238,7 +237,7 @@ namespace GameLauncher.Tests
                 var backupPath = Assert.Single(
                     Directory.GetFiles(tempRoot, "game_launcher_config.json.invalid-*.bak"));
                 Assert.Equal(invalidJson, File.ReadAllText(backupPath));
-                Assert.NotEqual(invalidJson, File.ReadAllText(configPath));
+                Assert.NotEqual(invalidJson, new Services.SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
             }
             finally
             {
@@ -291,7 +290,7 @@ namespace GameLauncher.Tests
                     });
                 }
 
-                string json = File.ReadAllText(configPath);
+                string json = new Services.SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read();
                 var savedConfig = System.Text.Json.JsonSerializer.Deserialize<GameConfig>(json);
 
                 Assert.NotNull(savedConfig);
@@ -402,14 +401,14 @@ namespace GameLauncher.Tests
                 await staleFlush.WaitAsync(TimeSpan.FromSeconds(2));
 
                 var afterStaleFlush = System.Text.Json.JsonSerializer.Deserialize<GameConfig>(
-                    File.ReadAllText(configPath));
+                    new Services.SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
                 Assert.NotEqual("Purple", afterStaleFlush?.Theme);
 
                 utcNow = utcNow.AddHours(1);
                 configService.FlushPendingSave();
 
                 var savedConfig = System.Text.Json.JsonSerializer.Deserialize<GameConfig>(
-                    File.ReadAllText(configPath));
+                    new Services.SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
                 Assert.Equal("Green", savedConfig?.Theme);
             }
             finally
@@ -604,11 +603,11 @@ namespace GameLauncher.Tests
                     });
                 }
 
-                var json = File.ReadAllText(configPath);
+                var json = new Services.SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read();
 
                 Assert.Contains("\"steam:123\"", json);
-                Assert.Contains("\"name\": \"Portal 2\"", json);
-                Assert.Contains("\"seconds\": 345", json);
+                Assert.Contains("\"name\":\"Portal 2\"", json);
+                Assert.Contains("\"seconds\":345", json);
             }
             finally
             {

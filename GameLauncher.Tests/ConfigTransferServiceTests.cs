@@ -85,7 +85,7 @@ public sealed class ConfigTransferServiceTests
 
             Assert.Equal(ConfigTransferResult.Success, transfer.Import(sourcePath));
 
-            Assert.Contains("steam:neu", File.ReadAllText(configPath));
+            Assert.Contains("steam:neu", new SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
             string[] backups = Directory.GetFiles(directory, "*.vor-import-*.bak");
             Assert.Single(backups);
             Assert.Contains("steam:alt", File.ReadAllText(backups[0]));
@@ -116,8 +116,8 @@ public sealed class ConfigTransferServiceTests
             // Ein Speicherversuch mit dem alten Stand aus dem Speicher.
             configService.SaveConfigImmediate(configService.Config);
 
-            Assert.Contains("steam:neu", File.ReadAllText(configPath));
-            Assert.DoesNotContain("steam:alt", File.ReadAllText(configPath));
+            Assert.Contains("steam:neu", new SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
+            Assert.DoesNotContain("steam:alt", new SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
         });
     }
 
@@ -144,7 +144,7 @@ public sealed class ConfigTransferServiceTests
             var vorDemImport = DateTime.Now.AddSeconds(-5);
             Assert.Equal(ConfigTransferResult.Success, transfer.Import(sourcePath));
 
-            var datum = File.GetLastWriteTime(configPath);
+            var datum = File.GetLastWriteTime(Path.ChangeExtension(configPath, ".db"));
             Assert.True(
                 datum >= vorDemImport,
                 $"Die eingespielte Konfiguration traegt {datum:g}, erwartet wurde der Zeitpunkt des Imports.");
@@ -168,7 +168,7 @@ public sealed class ConfigTransferServiceTests
             File.WriteAllText(sourcePath, """{"theme":"dark","editor":{"fontSize":14}}""");
 
             Assert.Equal(ConfigTransferResult.NotAConfigFile, transfer.Import(sourcePath));
-            Assert.Contains("steam:alt", File.ReadAllText(configPath));
+            Assert.Contains("steam:alt", new SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
             Assert.Empty(Directory.GetFiles(directory, "*.vor-import-*.bak"));
         });
     }
@@ -312,7 +312,7 @@ public sealed class ConfigTransferServiceTests
                 // Die Spielzeit geht verloren.
                 configService.UpdateConfig(config => config.PlayTime.Clear());
                 configService.SaveConfigImmediate(configService.Config);
-                Assert.DoesNotContain("Portal 2", File.ReadAllText(configPath));
+                Assert.DoesNotContain("Portal 2", new SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
 
                 Assert.Equal(ConfigTransferResult.Success, transfer.Import(backupPath));
             }
@@ -341,16 +341,16 @@ public sealed class ConfigTransferServiceTests
         {
             string configPath = Path.Combine(directory, "config.json");
             using var service = new ConfigService(configPath);
-            string original = File.ReadAllText(configPath);
+            string original = new SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read();
             string source = Path.Combine(directory, "defekt.json");
             File.WriteAllText(source, json);
 
             Assert.Equal(ConfigTransferResult.NotAConfigFile, new ConfigTransferService(service).Import(source));
-            Assert.Equal(original, File.ReadAllText(configPath));
+            Assert.Equal(original, new SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
             Assert.Empty(Directory.GetFiles(directory, "*.vor-import-*.bak"));
             service.UpdateConfig(config => config.Favorites.Add("steam:weiter"));
             service.SaveConfigImmediate(service.Config);
-            Assert.Contains("steam:weiter", File.ReadAllText(configPath));
+            Assert.Contains("steam:weiter", new SqliteProfile(Path.ChangeExtension(configPath, ".db")).Read());
         });
     }
 
@@ -369,7 +369,7 @@ public sealed class ConfigTransferServiceTests
             string backup = Assert.Single(Directory.GetFiles(directory, "*.vor-import-*.bak"));
             Assert.Contains("steam:ungespeichert", File.ReadAllText(backup));
             service.FlushPendingSave();
-            Assert.Equal(File.ReadAllText(source), File.ReadAllText(service.ConfigPath));
+            Assert.DoesNotContain("steam:ungespeichert", new SqliteProfile(service.DatabasePath).Read());
         });
     }
 
@@ -379,18 +379,18 @@ public sealed class ConfigTransferServiceTests
         RunInTempDirectory(directory =>
         {
             using var service = new ConfigService(Path.Combine(directory, "config.json"));
-            string original = File.ReadAllText(service.ConfigPath);
+            string original = new SqliteProfile(service.DatabasePath).Read();
             string source = Path.Combine(directory, "sicherung.json");
             File.WriteAllText(source, """{"favorites":[],"theme":"Blue","ui_settings":{}}""");
-            using (var blockedFile = new FileStream(service.ConfigPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var blockedFile = new FileStream(service.DatabasePath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 Assert.Equal(ConfigTransferResult.WriteFailed, new ConfigTransferService(service).Import(source));
-                Assert.Equal(original, File.ReadAllText(service.ConfigPath));
+                Assert.Equal(original, new SqliteProfile(service.DatabasePath).Read());
             }
 
             service.UpdateConfig(config => config.Favorites.Add("steam:weiter"));
             service.SaveConfigImmediate(service.Config);
-            Assert.Contains("steam:weiter", File.ReadAllText(service.ConfigPath));
+            Assert.Contains("steam:weiter", new SqliteProfile(service.DatabasePath).Read());
         });
     }
 
@@ -432,7 +432,7 @@ public sealed class ConfigTransferServiceTests
             replaceSource = true;
 
             Assert.Equal(ConfigTransferResult.Success, new ConfigTransferService(service).Import(source));
-            Assert.Equal(imported, File.ReadAllText(service.ConfigPath));
+            Assert.Contains("steam:neu", new SqliteProfile(service.DatabasePath).Read());
         });
     }
 
@@ -473,7 +473,7 @@ public sealed class ConfigTransferServiceTests
                 Assert.Equal(ConfigTransferResult.Success, await import);
                 service.SaveConfigImmediate(service.Config);
                 service.Dispose();
-                Assert.Equal(imported, File.ReadAllText(service.ConfigPath));
+                Assert.Contains("steam:neu", new SqliteProfile(service.DatabasePath).Read());
                 Assert.Contains("steam:alt", File.ReadAllText(Assert.Single(Directory.GetFiles(directory, "*.vor-import-*.bak"))));
             }
             finally

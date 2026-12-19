@@ -10,6 +10,18 @@ Vollständiger Lizenztext: licenses\LICENSE.DotNet-MIT.txt
 Quellcode: https://github.com/microsoft/CsWinRT
 
 
+Microsoft.Data.Sqlite.Core
+Copyright © .NET Foundation and Contributors
+Lizenziert unter der MIT-Lizenz.
+Vollständiger Lizenztext: licenses\LICENSE.DotNet-MIT.txt
+Quellcode: https://github.com/dotnet/efcore
+
+SQLitePCLRaw.core und SQLitePCLRaw.provider.winsqlite3
+Lizenziert unter der Apache License, Version 2.0.
+Vollständiger Lizenztext: licenses\LICENSE.SQLitePCLRaw-Apache-2.0.txt
+Quellcode: https://github.com/ericsink/SQLitePCL.raw
+Der Provider verwendet die SQLite-Systembibliothek von Windows.
+
 Optionale externe Anwendung
 ---------------------------
 

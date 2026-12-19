@@ -60,6 +60,12 @@ Der Launcher ist eine schnelle, native Windows-Anwendung. Bibliothek, Einstellun
 
 Neue Versionen meldet der Launcher selbst und installiert sie auf Wunsch.
 
+### Einstellungen und Sicherungen
+
+**Sicherung speichern** exportiert dein Profil einschließlich Spielzeit, Favoriten und eigener Einträge als eine JSON-Datei. **Sicherung einspielen** ersetzt den Profilstand und startet den Launcher neu. Eigene Bilddateien sind separat zu sichern. Für die Rückkehr zur vorherigen Version exportiere zuerst eine vollständige Sicherung und spiele sie dort ein.
+
+Das laufende Profil liegt in `Dokumente\GameLauncher\game_launcher_config.db`. Beim Umstieg bleibt die frühere JSON-Datei als `game_launcher_config.json.vor-sqlite.bak` erhalten. Falls der Launcher wegen einer beschädigten oder fehlenden Datenbank nicht startet, schließe ihn und verschiebe die Datenbank, eventuell vorhandene Journaldateien und die alte Migrationssicherung gemeinsam in einen separaten Ordner. Kopiere eine vollständige JSON-Sicherung unter dem Namen `game_launcher_config.json` in den Profilordner. Der nächste Start übernimmt diesen Stand erneut.
+
 ### Temperaturen im Overlay
 
 Windows gibt die Temperaturen von Prozessor und Grafikkarte nicht an gewöhnliche Programme heraus. Der Launcher liest sie deshalb aus **[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.6)** (geprüft mit Version 0.9.6):
