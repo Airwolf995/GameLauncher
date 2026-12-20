@@ -1,17 +1,47 @@
-# Game Launcher for Windows
+<p align="center">
+  <img src="./Resources/Images/Game-Launcher.png" width="96" height="96" alt="Game-Launcher-Logo">
+</p>
 
-[![Neueste Version](https://img.shields.io/github/v/release/Airwolf995/GameLauncher?label=Version)](https://github.com/Airwolf995/GameLauncher/releases/latest)
-[![Lizenz: GPL v3](https://img.shields.io/badge/Lizenz-GPLv3-blue.svg)](./LICENSE)
-![Plattform: Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
-![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+<h1 align="center">Game Launcher</h1>
 
-**Alle Spiele an einem Ort – ohne Konto, ohne Cloud.**
+<p align="center"><strong>Deine Spiele. Dein Überblick.</strong><br>Eine gemeinsame Bibliothek für Windows – ohne Konto, ohne Cloud-Speicherung.</p>
+
+<p align="center">
+  <a href="https://github.com/Airwolf995/GameLauncher/releases/latest"><img src="https://img.shields.io/github/v/release/Airwolf995/GameLauncher?label=Version" alt="Neueste Version"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/Lizenz-GPLv3-blue.svg" alt="Lizenz: GPL v3"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 und 11">
+  <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Airwolf995/GameLauncher/releases/latest"><strong>Herunterladen</strong></a> ·
+  <a href="#funktionen">Funktionen</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="https://github.com/Airwolf995/GameLauncher/releases">Versionshinweise</a>
+</p>
 
 Game Launcher führt deine Spiele aus Steam, Epic, GOG, Xbox / Game Pass, EA, Ubisoft und Battle.net in einer gemeinsamen Bibliothek zusammen. Er ergänzt Titelbilder und Beschreibungen, erfasst deine Spielzeit und zeigt beim Spielen auf Wunsch ein Overlay mit Hardwarewerten.
 
 Der Launcher ist eine schnelle, native Windows-Anwendung. Bibliothek, Einstellungen, Spielzeiten und eigene Anpassungen bleiben auf deinem Rechner – es gibt weder ein Benutzerkonto noch eine Cloud-Anbindung.
 
-![Die Bibliothek des Game Launchers in der Kartenansicht, sortiert nach Spielzeit](./docs/images/bibliothek.png)
+![Spiele aus Steam, GOG, Epic Games und Xbox gemeinsam in der Bibliothek](./docs/images/bibliothek.jpg)
+
+<p align="center"><sub>Eine Bibliothek für deine Plattformen. Mit eigenen Covern, Favoriten und Spielzeiten direkt auf der Karte.</sub></p>
+
+## Ein Blick in den Launcher
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="./docs/images/spieldetails.jpg"><img src="./docs/images/spieldetails.jpg" height="280" alt="Spieldetails mit Titelbild und Spielzeitverlauf"></a>
+      <p><strong>Deine Spiele im Detail</strong><br>Spielinfos, Favoriten und der Verlauf deiner letzten 14 Tage.</p>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="./docs/images/einstellungen.jpg"><img src="./docs/images/einstellungen.jpg" height="280" alt="Einstellungen für Design, Sprache und Bibliotheksansicht"></a>
+      <p><strong>So, wie es dir passt</strong><br>Farbdesign, Sprache und Darstellung nach deinen Vorlieben.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
