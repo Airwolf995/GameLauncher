@@ -18,6 +18,23 @@ namespace GameLauncher.Tests
     /// </summary>
     public class SettingsViewModelSensorSourceTests
     {
+        [Theory]
+        [InlineData(1)]
+        [InlineData(7)]
+        public void LastBackupText_ZeigtSicherungszeitInDerLokalenZeitzone(int month)
+        {
+            var savedAtUtc = new DateTime(2026, month, 15, 12, 30, 0, DateTimeKind.Utc);
+            var probe = new BlockingSensorSourceProbe();
+            probe.Answer(isAvailable: true);
+
+            RunWithViewModel(probe, viewModel =>
+            {
+                var localization = Services.Localization.LocalizationService.Instance;
+                var localTime = TimeZoneInfo.ConvertTimeFromUtc(savedAtUtc, TimeZoneInfo.Local);
+                Assert.Equal(localization.Format("Settings.LastBackup", localTime), viewModel.LastBackupText);
+            }, savedAtUtc);
+        }
+
         [Fact]
         public void SensorSource_ReportsCheckingBeforeTheProbeAnswers()
         {
@@ -118,7 +135,7 @@ namespace GameLauncher.Tests
             });
         }
 
-        private static void RunWithViewModel(ISensorSourceProbe probe, Action<SettingsViewModel> assert)
+        private static void RunWithViewModel(ISensorSourceProbe probe, Action<SettingsViewModel> assert, DateTime? lastBackup = null)
         {
             RunInSta(() =>
             {
@@ -137,7 +154,7 @@ namespace GameLauncher.Tests
                         new StubSettingsUpdateService(),
                         new StubPlatformStatusService(),
                         probe,
-                        new StubConfigTransferService(),
+                        new StubConfigTransferService { LastBackup = lastBackup },
                         new StubApplicationRestartService());
 
                     assert(viewModel);
@@ -204,6 +221,8 @@ namespace GameLauncher.Tests
 
         private sealed class StubConfigTransferService : IConfigTransferService
         {
+            public DateTime? LastBackup { get; init; }
+
             public ConfigTransferResult Export(string targetPath) => ConfigTransferResult.Success;
 
             public ConfigTransferResult Import(string sourcePath) => ConfigTransferResult.Success;

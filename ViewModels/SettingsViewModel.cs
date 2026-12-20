@@ -418,7 +418,7 @@ namespace GameLauncher.ViewModels
         /// und manuellen Einträgen.
         /// </summary>
         public string LastBackupText => _configTransferService.LastBackup is DateTime lastBackup
-            ? _localization.Format("Settings.LastBackup", lastBackup)
+            ? _localization.Format("Settings.LastBackup", lastBackup.ToLocalTime())
             : _localization.Get("Settings.NoBackup");
 
         private void ExportConfig()
