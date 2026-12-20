@@ -23,6 +23,8 @@ Für einen sauberen Release-Publish:
 
 Das Skript erzeugt `publish\win-x64`; daraus baut Inno Setup mit [`installer.iss`](./installer.iss) den Installer.
 
+Versionen werden in `GameLauncher.csproj` gepflegt und vor dem Paketbau per Pull Request nach `main` übernommen. Release-Pakete entstehen aus dem exakten Versionsstand auf `main`. Die Release-Hinweise übernehmen den vollständigen Versionsabschnitt aus der lokal geführten `CHANGELOG.md` und enden mit dem GitHub-Vergleichslink zur vorherigen Version. Die Changelog-Datei wird nicht committet. Vor der Veröffentlichung Installer-Version, mitgelieferte Hinweise und Lizenzen sowie die SHA-256-Prüfsumme des hochgeladenen Assets prüfen.
+
 ## Arbeitsablauf
 
 - Jede Änderung beginnt auf einem eigenen Branch, z. B. `feature/xbox-scan` oder `fix/overlay-temperatur`. Ein Branch behandelt ein Thema.
@@ -63,7 +65,7 @@ Das Skript erzeugt `publish\win-x64`; daraus baut Inno Setup mit [`installer.iss
 ### Nicht einchecken
 
 - Build-Artefakte wie `bin/`, `obj/`, `publish/` oder `installer_output/`.
-- Persönliche Dateien wie eine eigene `game_launcher_config.json` oder Protokolle.
+- Persönliche Dateien wie eine eigene `game_launcher_config.json`, `game_launcher_config.db`, deren Journal- und Sicherungsdateien oder Protokolle.
 
 ## Pull Requests
 
