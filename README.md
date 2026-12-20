@@ -19,6 +19,7 @@ Der Launcher ist eine schnelle, native Windows-Anwendung. Bibliothek, Einstellun
 
 ### 🎮 Eine Bibliothek für alles
 - **Automatische Erkennung** installierter Spiele aus **Steam, Epic Games, GOG, Xbox / Game Pass, EA App, Ubisoft Connect und Battle.net**. Battle.net-Spiele öffnen ihre Seite im Battle.net-Client; gestartet wird dort mit „Spielen“, weil Battle.net keinen offiziellen Direktstart anbietet.
+- Unterstützt den neuen Epic Games Launcher und die bisherigen Epic-Manifeste. Nach „Bibliothek aktualisieren“ zeigen die **Scan-Details** Treffer und mögliche Probleme je Plattform.
 - **Nicht-Steam-Spiele**, die du in Steam eingetragen hast, erscheinen ebenfalls.
 - **Import** weiterer Spiele aus Verknüpfungen im Startmenü und auf dem Desktop.
 - **Eigene Einträge** für Programme und Start-Links wie `steam://`, per Dateiauswahl oder Hineinziehen – nachträglich jederzeit **bearbeitbar**, ohne dass Spielzeit oder Favoriten verloren gehen.
@@ -27,16 +28,19 @@ Der Launcher ist eine schnelle, native Windows-Anwendung. Bibliothek, Einstellun
 - **Suche**, **Filter** nach Plattform, Favoriten und Schlagwörtern sowie **Sortierung** nach Name, Favoriten, zuletzt gespielt oder Spielzeit.
 - **Favoriten**, **eigene Schlagwörter** und **ausgeblendete Spiele** für große Sammlungen.
 - **Karten- oder Listenansicht** in drei Größen.
+- **Tastaturbedienung** mit Strg+F für die Suche, Tab und Pfeiltasten für die Spielauswahl, Enter zum Starten und Leertaste für die Spieldetails.
 
 ### 🖼️ Titelbilder und Details
-- Titelbilder aus dem lokalen Steam-Zwischenspeicher, sonst automatisch nachgeladen und lokal zwischengespeichert.
+- Titelbilder aus dem lokalen Steam-Zwischenspeicher und **automatische Querbanner für Spiele anderer Plattformen**, wenn die Zuordnung eindeutig ist. Dafür nutzt der Launcher Store-Bilder, Steam und mit eigenem API-Schlüssel zusätzlich SteamGridDB.
 - **Cover-Suche** mit Vorschau über die Steam-Suche, mit eigenem API-Schlüssel zusätzlich über [SteamGridDB](https://www.steamgriddb.com/).
+- **Eigene Bilddateien** beim Hinzufügen oder Bearbeiten auswählen; eigene Cover haben Vorrang. Bereits geladene Online-Bilder bleiben nach einem Neustart auch **offline** verfügbar.
 - **Detailansicht** mit Beschreibung, Entwickler, Publisher, Erscheinungsdatum und Genres.
 
 ### ⏱️ Spielzeit
 - Erfasst die **Spielzeit automatisch** anhand der laufenden Prozesse – egal, ob du das Spiel über den Launcher oder anderswo startest.
 - Zeigt die **Gesamtspielzeit** direkt auf der Karte, den Zeitpunkt der letzten Sitzung in der Detailansicht.
 - **Verlauf der letzten 14 Tage** als Säulendiagramm in der Detailansicht, mit der Summe der letzten 7 und 14 Tage.
+- **Spielzeitübersicht** im Drei-Punkte-Menü mit Gesamtzeit und den fünf meistgespielten Titeln der letzten 7 oder 14 Tage.
 - Programme, die fälschlich als Spiel zählen würden, lassen sich **ausschließen**.
 
 ### 📊 Overlay
@@ -49,6 +53,7 @@ Der Launcher ist eine schnelle, native Windows-Anwendung. Bibliothek, Einstellun
 - **Sicherung**: Spielzeiten, Favoriten, Schlagwörter und eigene Einträge in eine Datei sichern und auf demselben oder einem anderen Rechner wieder einspielen.
 - **Update-Prüfung** mit Kontrolle der Prüfsumme vor der Installation.
 - **Einrichtungsassistent** beim ersten Start, der die Spielbibliotheken selbst sucht.
+- **Erneut starten** holt das bereits laufende Launcher-Fenster nach vorn, auch aus dem Infobereich.
 
 ---
 
@@ -64,16 +69,20 @@ Neue Versionen meldet der Launcher selbst und installiert sie auf Wunsch.
 
 **Sicherung speichern** exportiert dein Profil einschließlich Spielzeit, Favoriten und eigener Einträge als eine JSON-Datei. **Sicherung einspielen** ersetzt den Profilstand und startet den Launcher neu. Eigene Bilddateien sind separat zu sichern. Für die Rückkehr zur vorherigen Version exportiere zuerst eine vollständige Sicherung und spiele sie dort ein.
 
-Das laufende Profil liegt in `Dokumente\GameLauncher\game_launcher_config.db`. Beim Umstieg bleibt die frühere JSON-Datei als `game_launcher_config.json.vor-sqlite.bak` erhalten. Falls der Launcher wegen einer beschädigten oder fehlenden Datenbank nicht startet, schließe ihn und verschiebe die Datenbank, eventuell vorhandene Journaldateien und die alte Migrationssicherung gemeinsam in einen separaten Ordner. Kopiere eine vollständige JSON-Sicherung unter dem Namen `game_launcher_config.json` in den Profilordner. Der nächste Start übernimmt diesen Stand erneut.
+Das laufende Profil liegt ab Version 2.5.0 in `Dokumente\GameLauncher\game_launcher_config.db`. Beim erstmaligen Umstieg von 2.4.8 übernimmt der Launcher die bisherige JSON-Datei automatisch; sie bleibt als `game_launcher_config.json.vor-sqlite.bak` erhalten. Ohne bisheriges Profil beginnt die Einrichtung mit einem neuen SQLite-Profil.
+
+**Wenn bereits eine Datenbank existiert, wird diese verwendet.** Eine danebenliegende JSON-Datei wird nicht erneut übernommen. Falls du nach einem Test von 2.5.0 wieder 2.4.8 benutzt hast, sichere vor dem erneuten Wechsel den aktuellen Stand im alten Launcher und spiele diese Sicherung anschließend im neuen Launcher ein. So gehen die zwischenzeitlichen Änderungen und Spielzeiten nicht verloren.
+
+Falls der Launcher wegen einer beschädigten oder fehlenden Datenbank nicht startet, schließe ihn und verschiebe die Datenbank, eventuell vorhandene Journaldateien und die alte Migrationssicherung gemeinsam in einen separaten Ordner. Kopiere eine vollständige JSON-Sicherung unter dem Namen `game_launcher_config.json` in den Profilordner. Der nächste Start übernimmt diesen Stand erneut.
 
 ### Temperaturen im Overlay
 
-Windows gibt die Temperaturen von Prozessor und Grafikkarte nicht an gewöhnliche Programme heraus. Der Launcher liest sie deshalb aus **[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.6)** (geprüft mit Version 0.9.6):
+Für die **CPU-Temperatur** und weitere Sensorwerte kann der Launcher den lokalen Webserver von **[LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/tag/v0.9.6)** verwenden (geprüft mit Version 0.9.6):
 
 1. LibreHardwareMonitor **als Administrator** starten.
 2. Unter **Options → Remote Web Server → Run** den Webserver einschalten (Port `8085`).
 
-Ob die Verbindung steht, zeigen die Einstellungen unter **Overlay → Sensorwerte**. Auslastung und Speicher kommen üblicherweise aus Windows. Für die Temperatur einer ausgewählten NVIDIA-Grafikkarte verwendet der Launcher direkt den NVIDIA-Treiber.
+Ob die Verbindung steht, zeigen die Einstellungen unter **Overlay → Sensorwerte**. Auslastung und Speicher kommen üblicherweise aus Windows. Für die Temperatur einer ausgewählten NVIDIA-Grafikkarte verwendet der Launcher direkt den NVIDIA-Treiber; dafür ist LibreHardwareMonitor nicht erforderlich. Ohne passende Temperaturquelle bleibt der jeweilige Temperaturwert nicht verfügbar.
 
 Bei mehreren Grafikadaptern verwendet das Overlay die Karte mit dem größten dedizierten Videospeicher. Alle GPU-Werte beziehen sich auf diesen Adapter. Die [Anleitung zum Multi-GPU-Test](./docs/hardware-monitoring-multi-gpu.md) beschreibt, wie sich die Zuordnung prüfen lässt.
 
@@ -81,7 +90,9 @@ Bei mehreren Grafikadaptern verwendet das Overlay die Karte mit dem größten de
 
 ## Datenschutz
 
-Der Launcher speichert alles lokal unter `Dokumente\GameLauncher`. Verbindungen nach außen gibt es nur für die Update-Prüfung (GitHub), für Titelbilder, Spieldetails und die Cover-Suche (Steam) sowie – nur mit eigenem Schlüssel – für die Cover-Suche über SteamGridDB. Einzelheiten stehen in der [Datenschutzerklärung](./PRIVACY.md).
+Profil, eigene Bilder, Symbole, Steam-Spieldetails und Protokolle liegen unter `Dokumente\GameLauncher`. Der Cache für heruntergeladene Bilder und automatische Bildzuordnungen liegt unter `%LOCALAPPDATA%\GameLauncher\ArtworkCache`.
+
+Verbindungen nach außen gibt es für die Update-Prüfung (GitHub), Titelbilder und Spieldetails sowie die manuelle und automatische Coversuche. Bei der automatischen Suche können auch Namen von Nicht-Steam-Spielen an die Steam-Shop-Suche übermittelt werden. Mit eigenem Schlüssel wird zusätzlich SteamGridDB verwendet; vorhandene Store-Bilder werden von den jeweiligen Bildservern geladen. Einzelheiten stehen in der [Datenschutzerklärung](./PRIVACY.md).
 
 ---
 
