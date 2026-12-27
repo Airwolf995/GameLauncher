@@ -17,15 +17,20 @@ dotnet build .\GameLauncher.csproj -c Release
 - Release-Build: `bin\Release\net10.0-windows10.0.19041.0\`
 - Installer-/Publish-Output: `publish\win-x64\`
 
-## Publish
-```powershell
-.\build-release.ps1
-```
+## Release und Installer
 
-## Installer
-- Inno Setup Script: `installer.iss`
-- Erwartet vorherigen Publish nach `publish\win-x64\`
-- Liest Version und Dateien aus `publish\win-x64\`
+Ein Release erfolgt nur im beauftragten Umfang. Für ein Release:
+
+1. `Version`, `AssemblyVersion` und `FileVersion` in `GameLauncher.csproj` passend pflegen und die Versionsänderung vor dem Paketbau per Pull Request nach `main` übernehmen.
+2. Den exakten freigegebenen Versionsstand auf `main` für den Paketbau verwenden und den Publish erstellen:
+
+   ```powershell
+   .\build-release.ps1
+   ```
+
+3. Mit Inno Setup und `installer.iss` den Installer aus `publish\win-x64` bauen, nicht aus `bin\Release\`. Das Installer-Skript liest die Version aus der veröffentlichten `GameLauncher.exe` und legt den Installer unter `installer_output\` ab.
+4. Die Release-Hinweise aus dem vollständigen Versionsabschnitt der lokal geführten `CHANGELOG.md` übernehmen und mit dem GitHub-Vergleichslink zur vorherigen Version abschließen. Die `CHANGELOG.md` nicht committen.
+5. Vor der Veröffentlichung Installer-Version sowie mitgelieferte Hinweise und Lizenzen prüfen. Den SHA-256-Wert des lokalen Installers mit dem des hochgeladenen Assets vergleichen und nach Veröffentlichung Tag und Ziel-Commit des Releases verifizieren.
 
 ## Lizenzen und Drittanbieter
 - Das Projekt steht unter GPLv3; `LICENSE` und `COPYRIGHT.txt` dürfen nicht entfernt oder durch abweichende Texte ersetzt werden.
@@ -58,7 +63,6 @@ dotnet build .\GameLauncher.csproj -c Release
 - Antworten, Kommentare, Logging-, UI-Texte und Commit-Messages grundsätzlich mit korrekten deutschen Umlauten schreiben, sofern keine technische Einschränkung dagegen spricht. Lässt ein Werkzeug die Umlaute nicht zuverlässig durch, ist die ASCII-Ersatzschreibung nur für den betroffenen Text zulässig.
 - Neue UI-Texte immer in beide Sprachen von `Services/Localization/LocalizedTextCatalog.cs` eintragen; der Katalog muss in Englisch und Deutsch deckungsgleich bleiben.
 - Wird ein UI-Text ersetzt oder entfällt sein Aufrufer, den zugehörigen Schlüssel aus dem Katalog entfernen.
-- Für Releases bevorzugt den Publish-Workflow nutzen, nicht direkt aus `bin\Release\` paketieren.
 - `main` ist der stabile Ziel-Branch; nicht mit `master` arbeiten.
 
 ## YAGNI und Einfachheit
