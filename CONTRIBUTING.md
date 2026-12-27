@@ -23,8 +23,6 @@ Für einen sauberen Release-Publish:
 
 Das Skript erzeugt `publish\win-x64`; daraus baut Inno Setup mit [`installer.iss`](./installer.iss) den Installer.
 
-Versionen werden in `GameLauncher.csproj` gepflegt und vor dem Paketbau per Pull Request nach `main` übernommen. Release-Pakete entstehen aus dem exakten Versionsstand auf `main`. Die Release-Hinweise übernehmen den vollständigen Versionsabschnitt aus der lokal geführten `CHANGELOG.md` und enden mit dem GitHub-Vergleichslink zur vorherigen Version. Die Changelog-Datei wird nicht committet. Vor der Veröffentlichung Installer-Version, mitgelieferte Hinweise und Lizenzen sowie die SHA-256-Prüfsumme des hochgeladenen Assets prüfen.
-
 ## Arbeitsablauf
 
 - Jede Änderung beginnt auf einem eigenen Branch, z. B. `feature/xbox-scan` oder `fix/overlay-temperatur`. Ein Branch behandelt ein Thema.
@@ -60,7 +58,7 @@ Versionen werden in `GameLauncher.csproj` gepflegt und vor dem Paketbau per Pull
 ### Abhängigkeiten und Lizenz
 
 - Das Projekt steht unter der GPLv3. `LICENSE` und `COPYRIGHT.txt` bitte nicht entfernen oder durch abweichende Texte ersetzen.
-- Bei neuen oder aktualisierten NuGet-Paketen [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt) und die vollständigen Lizenztexte unter `licenses\` ergänzen.
+- Bei neuen oder aktualisierten NuGet-Paketen prüfen, ob [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt) und die vollständigen Lizenztexte unter `licenses\` ergänzt werden müssen.
 
 ### Nicht einchecken
 
